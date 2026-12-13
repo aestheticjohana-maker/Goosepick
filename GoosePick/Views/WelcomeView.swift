@@ -21,10 +21,7 @@ struct WelcomeView: View {
                 // Goose and name together, centered.
                 VStack(spacing: 6) {
                     GooseView(size: 150, walk: .stroll)
-                    Text("GoosePick")
-                        .font(.system(size: 48, weight: .heavy))
-                        .tracking(-1.4)
-                        .foregroundStyle(Theme.Colors.crayon)
+                    LogoText(size: 60)
                     Text("swipe on food spots with friends.\nonly the ones everyone likes win.")
                         .gpText(.body)
                         .foregroundStyle(Theme.Colors.crayon.opacity(0.78))
@@ -62,6 +59,35 @@ struct WelcomeView: View {
         .fullScreenCover(item: $authMode) { mode in
             AuthFlowView(mode: mode)
         }
+    }
+}
+
+// MARK: - Logo
+
+/// "GoosePick" in chunky rounded letters: white fill, thick brown outline and a
+/// solid drop underneath, like the goose drawing. SwiftUI has no text stroke,
+/// so the outline is the same text drawn in brown around a ring of offsets.
+struct LogoText: View {
+    var size: CGFloat = 60
+    private let outline = Color(red: 0x3A / 255, green: 0x2A / 255, blue: 0x20 / 255)
+
+    var body: some View {
+        let text = Text("GoosePick").font(.system(size: size, weight: .black, design: .rounded))
+        let w = size * 0.075
+        ZStack {
+            // Solid drop, then the outline ring.
+            text.foregroundStyle(outline).offset(y: w * 1.1)
+            ForEach(0..<16, id: \.self) { i in
+                let a = Double(i) / 16 * 2 * .pi
+                text.foregroundStyle(outline)
+                    .offset(x: cos(a) * w, y: sin(a) * w)
+            }
+            text.foregroundStyle(Color.white)
+        }
+        .padding(w)
+        .accessibilityElement()
+        .accessibilityLabel("GoosePick")
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
