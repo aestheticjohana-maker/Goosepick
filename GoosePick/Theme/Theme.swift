@@ -45,6 +45,9 @@ enum Theme {
         static let grassLight = Color(light: 0xF8FCE1, dark: 0x7C8F48)
         static let grassDark  = Color(light: 0xA9BE5A, dark: 0x252D18)
 
+        /// Light grey for the top of home and the recent picks card (johana: less yellow).
+        static let mist       = Color(light: 0xF1F0EC, dark: 0x262521)
+
         /// Text that sits on a Beak button. Crayon in both modes.
         static let onBeak     = Color(light: 0x2A1D15, dark: 0x2A1D15)
         /// Flat box behind text on photos. No gradients anywhere in the app.

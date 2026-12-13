@@ -13,8 +13,7 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 header
-                if !model.groups.isEmpty { groupBubbles }
-                if let last = model.history.first { GoAgainCard(pick: last) }
+                groupCards
                 recentPicks
                 GooseView(size: 80)
                     .frame(maxWidth: .infinity)
@@ -82,10 +81,10 @@ struct HomeView: View {
         }
         .padding(.top, 8)
         .padding(.bottom, 26)
-        // The top of home is a flat Butter block with rounded bottom corners.
+        // The top of home is a flat light grey block with rounded bottom corners.
         .background(alignment: .bottom) {
             UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28)
-                .fill(Theme.Colors.butter)
+                .fill(Theme.Colors.mist)
                 .padding(.horizontal, -Theme.Layout.screenPadding)
                 .padding(.top, -600)   // reaches up under the status bar and overscroll
         }
@@ -93,32 +92,53 @@ struct HomeView: View {
 
     // MARK: Saved groups
 
-    private var groupBubbles: some View {
+    /// Saved groups as big tappable cards, two per row. Tap one to start a pick with them.
+    private var groupCards: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("your groups").gpText(.small).foregroundStyle(Theme.Colors.hatGray)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 18) {
-                    ForEach(model.groups) { group in
-                        Button {
-                            Haptics.light()
-                            model.startPick(PickSettings(maxPrice: model.lastPrice), with: group)
-                        } label: {
-                            VStack(spacing: 8) {
-                                AvatarStack(people: group.memberIDs.compactMap { id in
-                                    model.friend(id).map { Participant(friend: $0) }
-                                }, size: 34)
-                                Text(group.name)
-                                    .gpText(.small)
-                                    .foregroundStyle(Theme.Colors.crayon)
-                            }
-                            .padding(12)
-                            .background(RoundedRectangle(cornerRadius: Theme.Layout.rowRadius).fill(Theme.Colors.cream))
+            Text("your groups").gpText(.bodyBold).foregroundStyle(Theme.Colors.crayon)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                ForEach(Array(model.groups.enumerated()), id: \.element.id) { index, group in
+                    let members = group.memberIDs.compactMap { model.friend($0) }
+                    Button {
+                        Haptics.light()
+                        model.startPick(PickSettings(maxPrice: model.lastPrice), with: group)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            AvatarStack(people: members.map { Participant(friend: $0) }, size: 40)
+                            Spacer(minLength: 0)
+                            Text(group.name)
+                                .gpText(.bodyBold)
+                                .foregroundStyle(Theme.Colors.crayon)
+                            Text(members.map(\.firstName).joined(separator: ", "))
+                                .gpText(.small)
+                                .foregroundStyle(Theme.Colors.hatGray)
+                                .lineLimit(1)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("start a pick with \(group.name)")
+                        .padding(16)
+                        .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 150, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 22)
+                                .fill(index.isMultiple(of: 2) ? Theme.Colors.skyPastel : Theme.Colors.creamsicle)
+                        )
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("start a pick with \(group.name)")
                 }
             }
+            Button {
+                Haptics.light()
+                model.showingStartPick = true
+            } label: {
+                Text("+ new group")
+                    .gpText(.bodyBold)
+                    .foregroundStyle(Theme.Colors.hatGray)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16)
+                            .strokeBorder(Theme.Colors.hatLight, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    )
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -126,51 +146,34 @@ struct HomeView: View {
 
     private var recentPicks: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("recent picks").gpText(.small).foregroundStyle(Theme.Colors.hatGray)
+            Text("recent picks").gpText(.bodyBold).foregroundStyle(Theme.Colors.crayon)
             if model.history.isEmpty {
                 Text("your picks will show up here.")
                     .gpText(.body)
                     .foregroundStyle(Theme.Colors.hatGray)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
-                    .background(RoundedRectangle(cornerRadius: Theme.Layout.rowRadius).fill(Theme.Colors.cream))
+                    .background(
+                        RoundedRectangle(cornerRadius: Theme.Layout.rowRadius)
+                            .strokeBorder(Theme.Colors.hatLight, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    )
             } else {
-                ForEach(model.history.prefix(3)) { pick in
-                    HistoryRow(pick: pick) { detailsFor = pick.winner }
+                VStack(spacing: 0) {
+                    ForEach(Array(model.history.prefix(3).enumerated()), id: \.element.id) { index, pick in
+                        if index > 0 { Divider().overlay(Theme.Colors.hatLight) }
+                        HistoryRow(pick: pick) { detailsFor = pick.winner }
+                            .padding(.vertical, 10)
+                    }
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: Theme.Layout.cardRadius).fill(Theme.Colors.mist))
             }
         }
     }
 }
 
 // MARK: - Pieces
-
-private struct GoAgainCard: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.openURL) private var openURL
-    let pick: PastPick
-
-    var body: some View {
-        HStack(spacing: 14) {
-            PlacePhotoView(photo: pick.winner.photos.first)
-                .frame(width: 64, height: 64)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-            VStack(alignment: .leading, spacing: 4) {
-                Text(pick.winner.name).gpText(.bodyBold).foregroundStyle(Theme.Colors.crayon)
-                Text(pick.date, format: .relative(presentation: .named))
-                    .gpText(.small).foregroundStyle(Theme.Colors.hatGray)
-            }
-            Spacer()
-            Button("go again") {
-                if let url = Links.maps(for: pick.winner) { openURL(url) }
-            }
-            .gpText(.bodyBold)
-            .foregroundStyle(Theme.Colors.deepBeak)
-        }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: Theme.Layout.cardRadius).fill(Theme.Colors.cream))
-    }
-}
 
 private struct HistoryRow: View {
     let pick: PastPick
