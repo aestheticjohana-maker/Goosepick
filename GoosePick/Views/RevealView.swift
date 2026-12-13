@@ -27,8 +27,7 @@ struct DuckDuckGooseFlash: View {
         ZStack {
             PlacePhotoView(photo: current.photos.first)
                 .ignoresSafeArea()
-                .overlay(Color.black.opacity(0.35).ignoresSafeArea())
-                .id(current.id + "\(step)")
+                                .id(current.id + "\(step)")
                 .transition(.opacity)
 
             VStack(spacing: 12) {
@@ -162,14 +161,15 @@ struct RevealView: View {
                                 .font(.system(size: 16, weight: .bold))
                                 .foregroundStyle(Theme.Colors.onPhoto)
                                 .frame(width: 40, height: 40)
-                                .background(Circle().fill(Color.black.opacity(0.3)))
+                                .background(Circle().fill(Theme.Colors.feather))
                         }
                         .accessibilityLabel("share")
                     }
                 }
                 HStack {
                     Spacer()
-                    GooseView(size: 56)   // small, in a corner, never over the food
+                    // Dances in the corner, never over the food.
+                    GooseView(size: 90, dancing: true, bubbleOnLeft: true)
                 }
                 Spacer()
             }

@@ -16,7 +16,7 @@ struct HomeView: View {
                 if !model.groups.isEmpty { groupBubbles }
                 if let last = model.history.first { GoAgainCard(pick: last) }
                 recentPicks
-                TappableGoose()
+                GooseView(size: 80)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
             }
@@ -80,10 +80,10 @@ struct HomeView: View {
         }
         .padding(.top, 8)
         .padding(.bottom, 26)
-        // The top of home is a flat Creamsicle block with rounded bottom corners.
+        // The top of home is a flat Butter block with rounded bottom corners.
         .background(alignment: .bottom) {
             UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28)
-                .fill(Theme.Colors.creamsicle)
+                .fill(Theme.Colors.butter)
                 .padding(.horizontal, -Theme.Layout.screenPadding)
                 .padding(.top, -600)   // reaches up under the status bar and overscroll
         }
@@ -193,28 +193,6 @@ private struct HistoryRow: View {
             }
         }
         .buttonStyle(.plain)
-    }
-}
-
-/// Tap it and it waddles. Pure fun, nothing important hidden behind it.
-private struct TappableGoose: View {
-    @State private var waddle = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        GooseView(size: 72)
-            .rotationEffect(.degrees(reduceMotion ? 0 : (waddle % 2 == 0 ? 0 : -8)))
-            .offset(x: reduceMotion ? 0 : CGFloat(waddle % 4 == 1 ? 6 : (waddle % 4 == 3 ? -6 : 0)))
-            .onTapGesture {
-                Haptics.light()
-                Task {
-                    for _ in 0..<4 {
-                        withAnimation(Theme.Motion.bouncy) { waddle += 1 }
-                        try? await Task.sleep(nanoseconds: 140_000_000)
-                    }
-                }
-            }
-            .accessibilityHidden(true)
     }
 }
 

@@ -20,7 +20,7 @@ struct WelcomeView: View {
 
                 // Goose and name together, centered.
                 VStack(spacing: 6) {
-                    WaddlingGoose(size: 150)
+                    GooseView(size: 150, walk: .stroll)
                     Text("GoosePick")
                         .font(.system(size: 48, weight: .heavy))
                         .tracking(-1.4)
@@ -62,28 +62,6 @@ struct WelcomeView: View {
         .fullScreenCover(item: $authMode) { mode in
             AuthFlowView(mode: mode)
         }
-    }
-}
-
-/// Tap it and it waddles, same as on home.
-private struct WaddlingGoose: View {
-    var size: CGFloat
-    @State private var waddle = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        GooseView(size: size)
-            .rotationEffect(.degrees(reduceMotion ? 0 : (waddle % 2 == 0 ? 0 : -8)), anchor: .bottom)
-            .offset(x: reduceMotion ? 0 : CGFloat(waddle % 4 == 1 ? 6 : (waddle % 4 == 3 ? -6 : 0)))
-            .onTapGesture {
-                Haptics.light()
-                Task {
-                    for _ in 0..<4 {
-                        withAnimation(Theme.Motion.bouncy) { waddle += 1 }
-                        try? await Task.sleep(nanoseconds: 140_000_000)
-                    }
-                }
-            }
     }
 }
 

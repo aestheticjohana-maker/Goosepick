@@ -11,6 +11,7 @@ struct SwipeView: View {
     @State private var photoIndex = 0
     @State private var pastThreshold = false
     @State private var detailsFor: Restaurant?
+    @State private var gooseReaction: GooseReaction?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let threshold = Theme.Motion.swipeThreshold
@@ -18,7 +19,7 @@ struct SwipeView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Color.black.ignoresSafeArea()
+                Theme.Colors.feather.ignoresSafeArea()
 
                 if let next = session.nextCard {
                     SwipeCard(place: next, photoIndex: 0, dragX: 0, filters: session.settings.dietary)
@@ -48,9 +49,11 @@ struct SwipeView: View {
                 VStack {
                     topBar
                     Spacer()
-                    HStack {
+                    HStack(alignment: .bottom) {
                         undoButton
                         Spacer()
+                        // Reacts to every swipe: hops for goose, shakes its head for duck.
+                        GooseView(size: 64, bubbleOnLeft: true, reaction: gooseReaction)
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 8)
@@ -91,7 +94,6 @@ struct SwipeView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
     }
 
     private var undoButton: some View {
@@ -142,6 +144,7 @@ struct SwipeView: View {
 
     private func commit(_ vote: Vote, width: CGFloat) {
         isFlying = true
+        gooseReaction = vote == .goose ? .yum() : .meh()
         let direction: CGFloat = vote == .goose ? 1 : -1
         withAnimation(reduceMotion ? Theme.Motion.fade : .easeOut(duration: 0.22)) {
             drag = CGSize(width: direction * width * 1.4, height: drag.height + 40)
@@ -210,7 +213,7 @@ struct SwipeCard: View {
             .onTapGesture { onInfo() }
             .accessibilityAddTraits(.isButton)
             .padding(.horizontal, 12)
-            .padding(.bottom, 64)
+            .padding(.bottom, 86)   // clears the undo button and the goose
 
             photoDots
         }

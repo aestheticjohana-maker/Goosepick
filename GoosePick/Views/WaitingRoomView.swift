@@ -25,7 +25,7 @@ struct WaitingRoomView: View {
 
             Spacer()
 
-            BobbingGoose()
+            GooseView(size: 140, walk: .pace)
 
             VStack(spacing: 10) {
                 Text(session.waitingLine)
@@ -56,22 +56,7 @@ struct WaitingRoomView: View {
             }
         }
         .padding(Theme.Layout.screenPadding)
-        .background(Theme.Colors.creamsicle.ignoresSafeArea())
+        .background(Theme.Colors.mint.ignoresSafeArea())
     }
 }
 
-/// The goose walking in place, looking at its phone.
-private struct BobbingGoose: View {
-    @State private var up = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        GooseView(size: 140)
-            .rotationEffect(.degrees(up ? 3 : -3), anchor: .bottom)
-            .offset(y: up ? -4 : 0)
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { up = true }
-            }
-    }
-}

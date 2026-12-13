@@ -115,7 +115,8 @@ struct AvatarView: View {
     var body: some View {
         ZStack {
             if let friend {
-                Circle().fill(Theme.Colors.creamsicle)
+                Circle().fill(Theme.Colors.avatarFills[
+                    friend.firstName.unicodeScalars.reduce(0) { ($0 * 7 + Int($1.value)) % 997 } % Theme.Colors.avatarFills.count])
                 Text(friend.initials)
                     .font(.system(size: size * 0.42, weight: .bold))
                     .foregroundStyle(Theme.Colors.crayon)
@@ -193,16 +194,7 @@ struct CountdownText: View {
 // MARK: - The goose
 
 /// The walking goose from the app icon. Never smaller than 32 pt.
-struct GooseView: View {
-    var size: CGFloat = 80
-    var body: some View {
-        Image("Goose")
-            .resizable()
-            .scaledToFit()
-            .frame(width: max(size, Theme.Layout.minGooseSize), height: max(size, Theme.Layout.minGooseSize))
-            .accessibilityHidden(true)
-    }
-}
+// GooseView lives in Goose.swift.
 
 // MARK: - Photos
 
@@ -224,7 +216,7 @@ struct PlacePhotoView: View {
         case .placeholder(let symbol, let hue):
             ZStack {
                 // One flat color per photo, no gradient.
-                Color(hue: hue, saturation: 0.45, brightness: 0.42)
+                Theme.Colors.pastel(hue: hue)
                 Text(symbol).font(.system(size: 120))
                     .offset(y: -60)
             }
@@ -255,6 +247,7 @@ extension View {
         self
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Theme.Layout.cardRadius).fill(Theme.Colors.photoPanel))
+            .background(RoundedRectangle(cornerRadius: Theme.Layout.cardRadius).fill(Theme.Colors.photoPanel)
+                .shadow(color: Color(red: 0.35, green: 0.24, blue: 0.12).opacity(0.12), radius: 10, y: 6))
     }
 }

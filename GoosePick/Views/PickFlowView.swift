@@ -110,7 +110,7 @@ struct CloseButton: View {
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(onPhoto ? Theme.Colors.onPhoto : Theme.Colors.crayon)
                 .frame(width: 40, height: 40)
-                .background(Circle().fill(onPhoto ? Color.black.opacity(0.3) : Theme.Colors.cream))
+                .background(Circle().fill(onPhoto ? Theme.Colors.feather : Theme.Colors.cream))
         }
         .accessibilityLabel("close")
     }

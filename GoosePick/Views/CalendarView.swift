@@ -232,7 +232,7 @@ struct SnapPhoto: View {
             Image(uiImage: image).resizable().scaledToFill()
         } else if case .placeholder(let symbol, let hue) = snap.placeholder {
             ZStack {
-                Color(hue: hue, saturation: 0.45, brightness: 0.42)
+                Theme.Colors.pastel(hue: hue)
                 Text(symbol).font(.system(size: emojiSize))
             }
         } else {
