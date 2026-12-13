@@ -180,3 +180,22 @@ struct PastPick: Identifiable, Hashable {
     var people: [Friend]
     var date: Date
 }
+
+// MARK: - Food calendar
+
+/// A photo of something someone ate, alone or with friends. Shows on that day's calendar tile.
+struct FoodSnap: Identifiable, Hashable {
+    let id: String
+    var date: Date
+    /// Who posted it: "me" or a friend's id.
+    var authorID: String
+    var what: String
+    /// Optional place name.
+    var place: String
+    /// Everyone else who was there (ids, may include "me" on a friend's snap). Empty = solo.
+    var withIDs: [String]
+    /// The photo, compressed JPEG. Sample snaps have none and show a placeholder.
+    var photoData: Data?
+    /// Placeholder look when there's no photo yet.
+    var placeholder: RestaurantPhoto
+}

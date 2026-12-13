@@ -32,18 +32,17 @@ enum Theme {
         /// Guess: the brief has no dark value for this one.
         static let hatLight   = Color(light: 0xD9D5D0, dark: 0x4A423D)
 
-        // Welcome screen scenery: simple flat shapes (sky, sun or moon, mountains, grass).
-        static let sky1       = Color(light: 0xFFE9D8, dark: 0x15111F)
-        static let sky2       = Color(light: 0xFFFFFF, dark: 0x2A1F2E)
-        /// The sun by day (Beak), the moon at night.
-        static let sun        = Color(light: 0xEE6A2E, dark: 0xF3EEE8)
-        static let cloud      = Color(light: 0xFFFFFF, dark: 0x3A3040)
-        static let mountainFar  = Color(light: 0xFFC9A3, dark: 0x3B2A33)
-        static let mountainNear = Color(light: 0xF7A878, dark: 0x4A2E20)
-        static let snow       = Color(light: 0xFFFFFF, dark: 0xCFC6C0)
-        static let grassBack  = Color(light: 0x9BD27A, dark: 0x2F5A2A)
-        static let grassFront = Color(light: 0x6DB352, dark: 0x24461F)
-        static let grassTuft  = Color(light: 0x4E9A3A, dark: 0x1A3417)
+        // Welcome screen scenery: flat shapes. Blue sky, white clouds, rolling green hills.
+        // Night version in dark mode.
+        static let skyTop     = Color(light: 0x7FB3E0, dark: 0x141126)
+        static let skyBottom  = Color(light: 0xD3E8F7, dark: 0x2B2445)
+        static let moon       = Color(light: 0xF3EEE8, dark: 0xF3EEE8)
+        static let cloud      = Color(light: 0xFFFFFF, dark: 0x3A3458)
+        static let hillFar    = Color(light: 0x6E9B3A, dark: 0x1C3519)
+        static let hillMid    = Color(light: 0x8DB843, dark: 0x24451F)
+        static let hillNear   = Color(light: 0xA8CF52, dark: 0x2E5828)
+        static let grassLight = Color(light: 0xC9E57E, dark: 0x3E6E35)
+        static let grassDark  = Color(light: 0x7FA83C, dark: 0x1E3B1B)
 
         /// Text that sits on a Beak button. Crayon in both modes (about 5.5:1 contrast).
         static let onBeak     = Color(light: 0x1F1B18, dark: 0x1F1B18)

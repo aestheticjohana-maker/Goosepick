@@ -10,7 +10,7 @@ struct GoosePickApp: App {
                 if model.account == nil {
                     WelcomeView()
                 } else {
-                    HomeView()
+                    MainTabsView()
                 }
             }
                 .animation(Theme.Motion.spring, value: model.account == nil)

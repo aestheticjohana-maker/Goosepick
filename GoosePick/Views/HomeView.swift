@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Home: one main thing (start a pick), plus a little personality.
-/// No tab bar. There are only two places to be: home, and inside a pick.
+/// The "pick" tab. Lives inside MainTabsView next to the food calendar.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var showingProfile = false
@@ -20,7 +20,7 @@ struct HomeView: View {
                     .padding(.top, 8)
             }
             .padding(.horizontal, Theme.Layout.screenPadding)
-            .padding(.bottom, 40)
+            .padding(.bottom, 110)   // room for the tab bar
         }
         .background(alignment: .top) {
             // The top of home is Creamsicle, fading into white.

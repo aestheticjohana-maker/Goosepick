@@ -23,7 +23,7 @@ struct WelcomeView: View {
                     .padding(.top, 40)
                 Text("swipe on food spots with friends.\nonly the ones everyone likes win.")
                     .gpText(.body)
-                    .foregroundStyle(Theme.Colors.hatGray)
+                    .foregroundStyle(Theme.Colors.crayon.opacity(0.78))
                     .multilineTextAlignment(.center)
                     .padding(.top, 12)
 
@@ -85,13 +85,15 @@ private struct WaddlingGoose: View {
 
 // MARK: - Scenery
 
-/// Flat shapes only: sky, sun (moon in dark mode), clouds, two mountain ranges, grass hills.
-/// Drawn on a 390 x 844 grid and pinned to the bottom of the screen, so the grass
-/// always sits under the buttons whatever the phone size.
+/// Flat shapes only: a light blue sky, puffy white clouds, three rolling green hills,
+/// grass tufts and a few daisies. In dark mode: night sky, stars and a crescent moon.
+/// Drawn on a 390 x 844 grid and pinned to the bottom of the screen, so the hills
+/// always sit under the buttons whatever the phone size.
 struct WelcomeScenery: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let dark = scheme == .dark
         GeometryReader { geo in
             let s = geo.size.width / 390
             // Shift so the 844-tall design lines up with the bottom of the screen.
@@ -99,80 +101,102 @@ struct WelcomeScenery: View {
             let at: (CGFloat, CGFloat) -> CGPoint = { x, y in CGPoint(x: x * s, y: y * s + dy) }
 
             ZStack(alignment: .topLeading) {
-                LinearGradient(colors: [Theme.Colors.sky1, Theme.Colors.sky2], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [Theme.Colors.skyTop, Theme.Colors.skyBottom],
+                               startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.75))
 
-                if scheme == .dark {
+                if dark {
                     ForEach(Array(stars.enumerated()), id: \.offset) { _, p in
-                        Circle().fill(Theme.Colors.crayon.opacity(0.8))
+                        Circle().fill(Theme.Colors.moon.opacity(0.8))
                             .frame(width: 3, height: 3)
                             .position(at(p.x, p.y))
                     }
+                    // Crescent: a full circle with a sky-colored circle over one side.
+                    Circle().fill(Theme.Colors.moon.opacity(0.92))
+                        .frame(width: 68 * s, height: 68 * s).position(at(300, 250))
+                    Circle().fill(Theme.Colors.skyTop.opacity(0.9))
+                        .frame(width: 60 * s, height: 60 * s).position(at(314, 240))
                 }
 
-                Circle()
-                    .fill(Theme.Colors.sun.opacity(0.88))
-                    .frame(width: 80 * s, height: 80 * s)
-                    .position(at(306, 300))
-
-                Group {
-                    Capsule().frame(width: 86 * s, height: 24 * s).position(at(83, 342))
-                    Capsule().frame(width: 44 * s, height: 26 * s).position(at(84, 329))
-                    Capsule().frame(width: 70 * s, height: 20 * s).position(at(285, 390))
+                ForEach(Array(clouds.enumerated()), id: \.offset) { _, c in
+                    CloudBlob(width: c.width * s)
+                        .foregroundStyle(Theme.Colors.cloud)
+                        .compositingGroup()   // so overlapping bumps don't show darker seams
+                        .opacity(dark ? 0.3 : 0.95)
+                        .position(at(c.x + c.width / 2, c.y))
                 }
-                .foregroundStyle(Theme.Colors.cloud.opacity(scheme == .dark ? 0.5 : 0.95))
 
-                polygon([(-10, 610), (70, 470), (130, 540), (215, 420), (300, 530), (350, 480), (400, 540), (400, 900), (-10, 900)], at)
-                    .fill(Theme.Colors.mountainFar)
-                polygon([(195, 448), (215, 420), (236, 452), (222, 446), (214, 456), (205, 446)], at)
-                    .fill(Theme.Colors.snow.opacity(0.9))
-                polygon([(55, 495), (70, 470), (86, 489), (76, 486), (70, 494), (63, 488)], at)
-                    .fill(Theme.Colors.snow.opacity(0.9))
-                polygon([(-10, 640), (95, 520), (180, 610), (270, 515), (400, 640), (400, 900), (-10, 900)], at)
-                    .fill(Theme.Colors.mountainNear)
+                hill(start: (-10, 590), control: (110, 520), mid: (250, 560), end: (400, 540), at)
+                    .fill(Theme.Colors.hillFar)
+                hill(start: (-10, 650), control: (90, 596), mid: (210, 636), end: (400, 610), at)
+                    .fill(Theme.Colors.hillMid)
+                hill(start: (-10, 712), control: (150, 640), mid: (270, 690), end: (400, 676), at)
+                    .fill(Theme.Colors.hillNear)
 
-                hill(start: (-10, 676), c1: (90, 626), m: (190, 664), c2: (290, 702), end: (400, 652), at)
-                    .fill(Theme.Colors.grassBack)
-                hill(start: (-10, 716), c1: (120, 676), m: (250, 708), c2: (380, 740), end: (400, 700), at)
-                    .fill(Theme.Colors.grassFront)
+                tuftPath(lightTufts, at).stroke(Theme.Colors.grassLight, style: StrokeStyle(lineWidth: 2.6 * s, lineCap: .round))
+                tuftPath(darkTufts, at).stroke(Theme.Colors.grassDark, style: StrokeStyle(lineWidth: 2.6 * s, lineCap: .round))
 
-                Path { path in
-                    for t in tufts {
-                        path.move(to: at(t.x - 6, t.y)); path.addLine(to: at(t.x - 2, t.y - 10))
-                        path.move(to: at(t.x, t.y)); path.addLine(to: at(t.x, t.y - 13))
-                        path.move(to: at(t.x + 6, t.y)); path.addLine(to: at(t.x + 2, t.y - 10))
+                ForEach(Array(daisies.enumerated()), id: \.offset) { _, p in
+                    ZStack {
+                        Circle().fill(Color.white).frame(width: 11 * s, height: 11 * s)
+                        Circle().fill(Color(red: 0.96, green: 0.77, blue: 0.26)).frame(width: 4.4 * s, height: 4.4 * s)
                     }
+                    .opacity(dark ? 0.55 : 1)
+                    .position(at(p.x, p.y))
                 }
-                .stroke(Theme.Colors.grassTuft, style: StrokeStyle(lineWidth: 3 * s, lineCap: .round))
             }
         }
         .accessibilityHidden(true)
     }
 
-    private let stars: [CGPoint] = [CGPoint(x: 40, y: 120), CGPoint(x: 90, y: 210), CGPoint(x: 200, y: 150),
-                                    CGPoint(x: 350, y: 120), CGPoint(x: 250, y: 250), CGPoint(x: 30, y: 330), CGPoint(x: 150, y: 300)]
-    private let tufts: [CGPoint] = [CGPoint(x: 34, y: 740), CGPoint(x: 90, y: 770), CGPoint(x: 300, y: 735),
-                                    CGPoint(x: 352, y: 775), CGPoint(x: 190, y: 790), CGPoint(x: 250, y: 820), CGPoint(x: 60, y: 815)]
+    private struct Cloud { var x: CGFloat; var y: CGFloat; var width: CGFloat }
+    private let clouds = [Cloud(x: 230, y: 268, width: 150), Cloud(x: -40, y: 300, width: 170),
+                          Cloud(x: 260, y: 420, width: 150), Cloud(x: -30, y: 520, width: 210)]
+    private let stars: [CGPoint] = [CGPoint(x: 40, y: 120), CGPoint(x: 90, y: 210), CGPoint(x: 200, y: 150), CGPoint(x: 350, y: 120),
+                                    CGPoint(x: 250, y: 330), CGPoint(x: 30, y: 330), CGPoint(x: 150, y: 290), CGPoint(x: 330, y: 420)]
+    private let lightTufts: [CGPoint] = [CGPoint(x: 34, y: 744), CGPoint(x: 300, y: 738), CGPoint(x: 190, y: 792),
+                                         CGPoint(x: 60, y: 818), CGPoint(x: 330, y: 710)]
+    private let darkTufts: [CGPoint] = [CGPoint(x: 96, y: 768), CGPoint(x: 352, y: 778), CGPoint(x: 250, y: 822),
+                                        CGPoint(x: 140, y: 720), CGPoint(x: 230, y: 600), CGPoint(x: 90, y: 630), CGPoint(x: 320, y: 580)]
+    private let daisies: [CGPoint] = [CGPoint(x: 70, y: 790), CGPoint(x: 318, y: 756), CGPoint(x: 205, y: 822), CGPoint(x: 150, y: 760)]
 
-    private func polygon(_ points: [(CGFloat, CGFloat)], _ at: (CGFloat, CGFloat) -> CGPoint) -> Path {
-        Path { path in
-            guard let first = points.first else { return }
-            path.move(to: at(first.0, first.1))
-            for p in points.dropFirst() { path.addLine(to: at(p.0, p.1)) }
-            path.closeSubpath()
-        }
-    }
-
-    /// A rolling hill: two curves, then down to well below the bottom edge.
-    private func hill(start: (CGFloat, CGFloat), c1: (CGFloat, CGFloat), m: (CGFloat, CGFloat),
-                      c2: (CGFloat, CGFloat), end: (CGFloat, CGFloat), _ at: (CGFloat, CGFloat) -> CGPoint) -> Path {
-        Path { path in
+    /// A rolling hill: one curve, then a smooth mirror of it, then down past the bottom edge.
+    private func hill(start: (CGFloat, CGFloat), control: (CGFloat, CGFloat), mid: (CGFloat, CGFloat),
+                      end: (CGFloat, CGFloat), _ at: (CGFloat, CGFloat) -> CGPoint) -> Path {
+        let mirrored = (2 * mid.0 - control.0, 2 * mid.1 - control.1)
+        return Path { path in
             path.move(to: at(start.0, start.1))
-            path.addQuadCurve(to: at(m.0, m.1), control: at(c1.0, c1.1))
-            path.addQuadCurve(to: at(end.0, end.1), control: at(c2.0, c2.1))
+            path.addQuadCurve(to: at(mid.0, mid.1), control: at(control.0, control.1))
+            path.addQuadCurve(to: at(end.0, end.1), control: at(mirrored.0, mirrored.1))
             path.addLine(to: at(end.0, 900))
             path.addLine(to: at(start.0, 900))
             path.closeSubpath()
         }
+    }
+
+    /// Three little blades per tuft.
+    private func tuftPath(_ points: [CGPoint], _ at: (CGFloat, CGFloat) -> CGPoint) -> Path {
+        Path { path in
+            for t in points {
+                path.move(to: at(t.x - 5, t.y)); path.addLine(to: at(t.x - 2, t.y - 9))
+                path.move(to: at(t.x, t.y)); path.addLine(to: at(t.x, t.y - 12))
+                path.move(to: at(t.x + 5, t.y)); path.addLine(to: at(t.x + 2, t.y - 9))
+            }
+        }
+    }
+}
+
+/// A puffy cloud: a rounded base with three bumps on top. Separate shapes, one color.
+struct CloudBlob: View {
+    var width: CGFloat
+    var body: some View {
+        let h = width * 0.5
+        ZStack(alignment: .topLeading) {
+            Capsule().frame(width: width, height: h * 0.44).offset(y: h * 0.56)
+            Circle().frame(width: width * 0.34).offset(x: width * 0.15, y: h * 0.26)
+            Circle().frame(width: width * 0.44).offset(x: width * 0.36)
+            Circle().frame(width: width * 0.26).offset(x: width * 0.67, y: h * 0.36)
+        }
+        .frame(width: width, height: h, alignment: .topLeading)
     }
 }
 

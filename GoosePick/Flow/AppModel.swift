@@ -18,6 +18,9 @@ final class AppModel {
     /// Speed pick reuses your last price setting.
     var lastPrice = 2
 
+    /// Food calendar. Guess: kept in memory with sample snaps until the backend stores them.
+    var snaps: [FoodSnap] = SampleSnaps.make()
+
     /// nil = signed out, so the welcome screen shows.
     /// Guess: saved on the phone for now; the real backend will own sign-in.
     var account: Account? = AppModel.loadAccount() {
@@ -62,6 +65,20 @@ final class AppModel {
     }
 
     func friend(_ id: String) -> Friend? { friends.first { $0.id == id } }
+
+    // MARK: - Food calendar
+
+    func addSnap(photo: Data?, what: String, place: String, with ids: [String], on day: Date) {
+        // Keep the day they chose, with the current time of day.
+        let cal = Calendar.current
+        let now = cal.dateComponents([.hour, .minute], from: Date())
+        let date = cal.date(bySettingHour: now.hour ?? 12, minute: now.minute ?? 0, second: 0, of: day) ?? day
+        let match = SampleRestaurants.all.first { $0.name.lowercased() == place.lowercased() }
+        let snap = FoodSnap(id: UUID().uuidString, date: date, authorID: backend.me.id, what: what, place: place,
+                            withIDs: ids, photoData: photo,
+                            placeholder: match?.photos.first ?? .placeholder(symbol: "🍽️", hue: 0.07))
+        snaps.append(snap)
+    }
 
     // MARK: - Account
 
