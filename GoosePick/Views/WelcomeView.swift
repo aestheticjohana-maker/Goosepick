@@ -72,7 +72,7 @@ struct LogoText: View {
     private let outline = Color(red: 0x3A / 255, green: 0x2A / 255, blue: 0x20 / 255)
 
     var body: some View {
-        let text = Text("GoosePick").font(.system(size: size, weight: .black, design: .rounded))
+        let text = Text("GoosePick").font(Theme.Typography.logo(size: size))
         let w = size * 0.075
         ZStack {
             // Solid drop, then the outline ring.

@@ -4,6 +4,10 @@ import SwiftUI
 struct GoosePickApp: App {
     @State private var model = AppModel()
 
+    init() {
+        Theme.Typography.registerFonts()
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {

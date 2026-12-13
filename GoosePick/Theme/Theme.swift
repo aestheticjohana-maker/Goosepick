@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import CoreText
 
 // MARK: - The one place for colors, type, shapes and motion.
 //
@@ -13,63 +14,63 @@ enum Theme {
     // MARK: Colors
 
     enum Colors {
+        // "Sunset meadows" palette (johana, Dec 13): sage kiss, amber dusk, lemon sorbet,
+        // each with a light version. Flat fills only, never gradients.
+
         /// Main background on every screen that isn't a full-bleed photo.
-        static let feather    = Color(light: 0xFFF9EF, dark: 0x1E1A17)
-        /// Cards, sheets, chat, list rows. The vanilla part of the creamsicle.
-        static let cream      = Color(light: 0xFFF0D4, dark: 0x2B241F)
-        /// Big soft fills: top of home, waiting room, selected chips, initials circles. Never a button.
-        static let creamsicle = Color(light: 0xFFDCC2, dark: 0x4A3426)
-        /// The one accent. One main button per screen, the match moment, the like state.
-        static let beak       = Color(light: 0xEE6A2E, dark: 0xEE6A2E)
-        /// Pressed buttons, and orange used as text on a light background.
-        /// Guess: the brief has no dark value, so this uses a lighter orange that reads on dark Cream.
-        static let deepBeak   = Color(light: 0xBF4B19, dark: 0xF4894F)
+        static let feather    = Color(light: 0xFFFDF2, dark: 0x1C1B14)
+        /// Cards, sheets, chat, list rows. Lemon sorbet light.
+        static let cream      = Color(light: 0xFFF8CE, dark: 0x2A2818)
+        /// Big soft fills: selected chips, initials circles. Amber dusk light. Never a button.
+        static let creamsicle = Color(light: 0xFFE0C3, dark: 0x47321F)
+        /// The one accent. One main button per screen, the match moment, the like state. Amber dusk.
+        static let beak       = Color(light: 0xFDB467, dark: 0xFDB467)
+        /// Pressed buttons, and amber used as text on a light background (darker so it reads).
+        static let deepBeak   = Color(light: 0xB4600F, dark: 0xFDB467)
         /// Headlines, body text, icons, outlines.
         static let crayon     = Color(light: 0x3A2A20, dark: 0xF6EEE4)
         /// Timestamps, helper text, "3 of 5 done".
         static let hatGray    = Color(light: 0x8A7B6E, dark: 0xBFB2A5)
         /// Hairlines, disabled states, empty avatar circles.
-        /// Guess: the brief has no dark value for this one.
-        static let hatLight   = Color(light: 0xEADFCF, dark: 0x4A4038)
+        static let hatLight   = Color(light: 0xEDE6C4, dark: 0x44402C)
 
-        // Welcome screen scenery: flat shapes. Blue sky, white clouds, rolling green hills.
+        // Welcome screen scenery: flat shapes. Blue sky, white clouds, sage hills.
         // Night version in dark mode.
         static let sky        = Color(light: 0xCDE6F6, dark: 0x1F2236)
         static let moon       = Color(light: 0xF3EEE8, dark: 0xF3EEE8)
         static let cloud      = Color(light: 0xFFFFFF, dark: 0x34374F)
-        static let hillFar    = Color(light: 0xC3E0AE, dark: 0x22382B)
-        static let hillMid    = Color(light: 0xADD494, dark: 0x2A4531)
-        static let hillNear   = Color(light: 0x96C77E, dark: 0x335337)
-        static let grassLight = Color(light: 0xD6ECC2, dark: 0x5E8F55)
-        static let grassDark  = Color(light: 0x7FB066, dark: 0x1E3A23)
+        static let hillFar    = Color(light: 0xE3EDB5, dark: 0x2A3220)
+        static let hillMid    = Color(light: 0xD6E499, dark: 0x343F24)
+        static let hillNear   = Color(light: 0xC3D57A, dark: 0x3F4C29)
+        static let grassLight = Color(light: 0xF8FCE1, dark: 0x7C8F48)
+        static let grassDark  = Color(light: 0xA9BE5A, dark: 0x252D18)
 
-        /// Text that sits on a Beak button. Crayon in both modes (about 5.5:1 contrast).
+        /// Text that sits on a Beak button. Crayon in both modes.
         static let onBeak     = Color(light: 0x2A1D15, dark: 0x2A1D15)
-        /// Flat dark box behind text on photos. No gradients anywhere in the app.
-        static let photoPanel = Color(light: 0xFFF9EF, dark: 0x1E1A17)
-        /// Text on top of photos. Photos are pastel now, so this is Crayon.
+        /// Flat box behind text on photos. No gradients anywhere in the app.
+        static let photoPanel = Color(light: 0xFFFDF2, dark: 0x1C1B14)
+        /// Text on top of photos. Photos are pastel, so this is Crayon.
         static let onPhoto    = Color(light: 0x3A2A20, dark: 0xF6EEE4)
 
-        // Soft pastels (johana's "smooth vibes"). Flat fills only, never gradients.
-        static let butter     = Color(light: 0xFFE7A8, dark: 0x4A3F22)
-        static let mint       = Color(light: 0xD3EBC6, dark: 0x2C4030)
-        static let skyPastel  = Color(light: 0xCFE6F5, dark: 0x263646)
-        static let blush      = Color(light: 0xF9D5DA, dark: 0x4A2E34)
-        static let lavender   = Color(light: 0xE2DAF3, dark: 0x3A3350)
-        // Deeper pastels for the pick screen's background shapes.
-        static let petal      = Color(light: 0xF4AFC0, dark: 0x6A3A47)
-        static let leaf       = Color(light: 0xA8D69A, dark: 0x2F5236)
-        static let vine       = Color(light: 0xA9CBEA, dark: 0x2E4660)
+        // The rest of the palette. Names kept from the old palette so views don't change.
+        /// Lemon sorbet. The top of home.
+        static let butter     = Color(light: 0xF9E46F, dark: 0x4A4220)
+        /// Sage kiss. Waiting room, "goose" side.
+        static let mint       = Color(light: 0xD6E499, dark: 0x36401F)
+        /// Sage kiss light.
+        static let skyPastel  = Color(light: 0xF8FCE1, dark: 0x262B1A)
+        /// Amber dusk at full strength, for fills.
+        static let blush      = Color(light: 0xFDB467, dark: 0x5A3A1C)
+        /// A soft lemon between sorbet and sorbet light.
+        static let lavender   = Color(light: 0xFCEFA0, dark: 0x45401E)
         /// Avatar circles cycle through these so friends are easy to tell apart.
-        static let avatarFills = [creamsicle, mint, skyPastel, blush, butter, lavender]
+        static let avatarFills = [creamsicle, mint, butter, skyPastel, blush, lavender]
 
-        /// A pastel for placeholder photos, from a hue. Light and dark versions.
+        /// A palette fill for placeholder photos, picked from a hue so each place keeps its color.
         static func pastel(hue: Double) -> Color {
-            Color(uiColor: UIColor { traits in
-                traits.userInterfaceStyle == .dark
-                    ? UIColor(hue: hue, saturation: 0.35, brightness: 0.3, alpha: 1)
-                    : UIColor(hue: hue, saturation: 0.26, brightness: 0.97, alpha: 1)
-            })
+            let fills = [mint, creamsicle, butter, blush, lavender, skyPastel]
+            let h = hue.truncatingRemainder(dividingBy: 1)
+            return fills[Int((h < 0 ? h + 1 : h) * 6) % 6]
         }
     }
 
@@ -104,6 +105,26 @@ enum Theme {
         var tracking: CGFloat { size >= 24 ? -0.02 * size : 0 }
 
         var font: Font { .system(size: size, weight: weight) }
+    }
+
+    // MARK: Logo font
+
+    /// Grandstander Black (SIL Open Font License, see Resources/Fonts) is the hand-drawn
+    /// font for the "GoosePick" wordmark only. Everything else stays on the system font.
+    enum Typography {
+        static let logoFontName = "Grandstander-Black"
+
+        static func logo(size: CGFloat) -> Font {
+            Font.custom(logoFontName, fixedSize: size)
+        }
+
+        /// Registers the bundled font so it works without editing Info.plist.
+        static func registerFonts() {
+            guard UIFont(name: logoFontName, size: 12) == nil,
+                  let url = Bundle.main.url(forResource: logoFontName, withExtension: "ttf")
+            else { return }
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
     }
 
     // MARK: Shapes and spacing

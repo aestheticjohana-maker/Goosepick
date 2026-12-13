@@ -24,11 +24,7 @@ struct HomeView: View {
             .padding(.bottom, 110)   // room for the tab bar
         }
         .background {
-            ZStack {
-                Theme.Colors.feather
-                PickBackdrop()
-            }
-            .ignoresSafeArea()
+            Theme.Colors.feather.ignoresSafeArea()
         }
         .sheet(item: $detailsFor) { place in
             PlaceDetailsSheet(place: place)
@@ -86,10 +82,6 @@ struct HomeView: View {
         }
         .padding(.top, 8)
         .padding(.bottom, 26)
-        // Swirl, little lotus and dots in the top-right, behind the header's content.
-        .background(alignment: .topTrailing) {
-            HeaderDeco().offset(x: Theme.Layout.screenPadding)
-        }
         // The top of home is a flat Butter block with rounded bottom corners.
         .background(alignment: .bottom) {
             UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28)
