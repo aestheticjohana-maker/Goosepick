@@ -18,6 +18,17 @@ final class AppModel {
     /// Speed pick reuses your last price setting.
     var lastPrice = 2
 
+    /// nil = signed out, so the welcome screen shows.
+    /// Guess: saved on the phone for now; the real backend will own sign-in.
+    var account: Account? = AppModel.loadAccount() {
+        didSet { AppModel.save(account) }
+    }
+
+    /// The light/dark switch. Starts by following the phone.
+    var appearance: Appearance = Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .system {
+        didSet { UserDefaults.standard.set(appearance.rawValue, forKey: "appearance") }
+    }
+
     init() {
         // Swap these two lines when the real server and Google Places are ready.
         backend = MockPickBackend()
@@ -51,4 +62,40 @@ final class AppModel {
     }
 
     func friend(_ id: String) -> Friend? { friends.first { $0.id == id } }
+
+    // MARK: - Account
+
+    /// Mock sign-in: any 6-digit code works until the real backend sends codes.
+    func verify(code: String) async -> Bool {
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        return code.count == 6 && code.allSatisfy(\.isNumber)
+    }
+
+    func signUp(firstName: String, username: String, contact: String) {
+        account = Account(firstName: firstName, username: username, contact: contact)
+    }
+
+    /// Guess: a returning user's profile would come from the server. The mock makes one up.
+    func logIn(contact: String) {
+        account = Account(firstName: "you", username: "you", contact: contact)
+    }
+
+    func logOut() {
+        activeSession = nil
+        showingStartPick = false
+        account = nil
+    }
+
+    nonisolated private static func loadAccount() -> Account? {
+        guard let data = UserDefaults.standard.data(forKey: "account") else { return nil }
+        return try? JSONDecoder().decode(Account.self, from: data)
+    }
+
+    private static func save(_ account: Account?) {
+        if let account, let data = try? JSONEncoder().encode(account) {
+            UserDefaults.standard.set(data, forKey: "account")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "account")
+        }
+    }
 }

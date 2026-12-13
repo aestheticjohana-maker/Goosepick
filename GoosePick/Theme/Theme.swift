@@ -32,6 +32,19 @@ enum Theme {
         /// Guess: the brief has no dark value for this one.
         static let hatLight   = Color(light: 0xD9D5D0, dark: 0x4A423D)
 
+        // Welcome screen scenery: simple flat shapes (sky, sun or moon, mountains, grass).
+        static let sky1       = Color(light: 0xFFE9D8, dark: 0x15111F)
+        static let sky2       = Color(light: 0xFFFFFF, dark: 0x2A1F2E)
+        /// The sun by day (Beak), the moon at night.
+        static let sun        = Color(light: 0xEE6A2E, dark: 0xF3EEE8)
+        static let cloud      = Color(light: 0xFFFFFF, dark: 0x3A3040)
+        static let mountainFar  = Color(light: 0xFFC9A3, dark: 0x3B2A33)
+        static let mountainNear = Color(light: 0xF7A878, dark: 0x4A2E20)
+        static let snow       = Color(light: 0xFFFFFF, dark: 0xCFC6C0)
+        static let grassBack  = Color(light: 0x9BD27A, dark: 0x2F5A2A)
+        static let grassFront = Color(light: 0x6DB352, dark: 0x24461F)
+        static let grassTuft  = Color(light: 0x4E9A3A, dark: 0x1A3417)
+
         /// Text that sits on a Beak button. Crayon in both modes (about 5.5:1 contrast).
         static let onBeak     = Color(light: 0x1F1B18, dark: 0x1F1B18)
         /// Text on top of photos.

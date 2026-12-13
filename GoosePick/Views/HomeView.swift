@@ -4,6 +4,7 @@ import SwiftUI
 /// No tab bar. There are only two places to be: home, and inside a pick.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
+    @State private var showingProfile = false
 
     var body: some View {
         @Bindable var model = model
@@ -29,6 +30,9 @@ struct HomeView: View {
                 .ignoresSafeArea()
         }
         .background(Theme.Colors.feather)
+        .sheet(isPresented: $showingProfile) {
+            ProfileSheet()
+        }
         .sheet(isPresented: $model.showingStartPick) {
             StartPickView()
         }
@@ -41,6 +45,18 @@ struct HomeView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                ThemeToggle()
+                Spacer()
+                Button {
+                    Haptics.light()
+                    showingProfile = true
+                } label: {
+                    AvatarView(friend: model.account?.asFriend, size: Theme.Layout.avatarSize)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("your profile")
+            }
             if let meal = MealTime.current {
                 Text("\(meal) time?")
                     .gpText(.small)
@@ -65,7 +81,7 @@ struct HomeView: View {
                 .frame(width: 130)
             }
         }
-        .padding(.top, 48)
+        .padding(.top, 8)
     }
 
     // MARK: Saved groups

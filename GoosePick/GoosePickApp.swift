@@ -6,7 +6,15 @@ struct GoosePickApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            Group {
+                if model.account == nil {
+                    WelcomeView()
+                } else {
+                    HomeView()
+                }
+            }
+                .animation(Theme.Motion.spring, value: model.account == nil)
+                .preferredColorScheme(model.appearance == .system ? nil : (model.appearance == .dark ? .dark : .light))
                 .environment(model)
                 .tint(Theme.Colors.deepBeak)
                 .task { await model.load() }
