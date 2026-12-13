@@ -24,8 +24,12 @@ struct GooseView: View {
     var bubbleOnLeft = false
     var reaction: GooseReaction? = nil
     var tappable = true
+    /// Said once when the goose appears, e.g. "4 weeks with roommates!".
+    var greeting: String? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Optional so a goose still draws where the app model isn't in the environment.
+    @Environment(AppModel.self) private var model: AppModel?
 
     @State private var blinking = false
     @State private var lookingBack = false
@@ -61,6 +65,12 @@ struct GooseView: View {
         .accessibilityAddTraits(tappable ? .isButton : [])
         .accessibilityHint(tappable ? "tap to honk" : "")
         .task { await idleLoop() }
+        .task {
+            guard let greeting else { return }
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            honk()
+            say(greeting, seconds: 2.6)
+        }
         .task(id: walk) { await walkLoop() }
         .task(id: dancing) { await danceLoop() }
         .onChange(of: reaction) { _, new in
@@ -80,6 +90,8 @@ struct GooseView: View {
             .resizable()
             .scaledToFit()
             .frame(width: side, height: side)
+            // Whatever the goose is wearing (profile > goose closet).
+            .overlay { GooseOutfitView(outfit: model?.outfit ?? .none) }
             // Eyelid: a white lid over the eye with a little closed-eye line.
             .overlay(alignment: .topLeading) {
                 ZStack(alignment: .bottom) {
@@ -115,10 +127,10 @@ struct GooseView: View {
 
     // MARK: Behaviors
 
-    private func say(_ text: String) {
+    private func say(_ text: String, seconds: Double = 0.9) {
         withAnimation(Theme.Motion.bouncy) { bubble = text }
         Task {
-            try? await Task.sleep(nanoseconds: 900_000_000)
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
             withAnimation(Theme.Motion.fade) { if bubble == text { bubble = nil } }
         }
     }

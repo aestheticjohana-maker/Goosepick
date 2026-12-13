@@ -56,6 +56,7 @@ struct DuckDuckGooseFlash: View {
 struct RevealView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppModel.self) private var model
 
     let session: PickSession
     let reveal: PickSession.Reveal
@@ -156,7 +157,7 @@ struct RevealView: View {
                     CloseButton(onPhoto: true, action: close)
                     Spacer()
                     if let shareImage {
-                        ShareLink(item: shareImage, preview: SharePreview("picked with GoosePick", image: shareImage)) {
+                        ShareLink(item: shareImage, preview: SharePreview("we're eating at \(place.name)", image: shareImage)) {
                             Image(systemName: "square.and.arrow.up")
                                 .font(.system(size: 16, weight: .bold))
                                 .foregroundStyle(Theme.Colors.onPhoto)
@@ -186,35 +187,59 @@ struct RevealView: View {
         }
     }
 
-    /// A nice image for the group chat. Free marketing, so it should look good.
+    /// A story-sized card (1080 x 1920) for Instagram stories or the group chat.
+    /// Free marketing, so it should look good. The share sheet has "Instagram" and "Save Image".
     private func renderShareImage() -> Image {
-        let renderer = ImageRenderer(content: ShareCard(place: place, headline: PickResolver.headline(yes: reveal.winner.yesCount, of: reveal.voters)))
+        let people = session.participants.filter { !$0.left }
+        let renderer = ImageRenderer(content: StoryCard(place: place, people: people, outfit: model.outfit))
         renderer.scale = 3
         if let ui = renderer.uiImage { return Image(uiImage: ui) }
         return Image("Goose")
     }
 }
 
-/// The image that gets shared: photo, name, the goose, "picked with GoosePick".
-private struct ShareCard: View {
+/// The image that gets shared, 9:16 like an Instagram story: logo, the food, the place,
+/// who's going, and the goose in its outfit. Fixed colors so it looks the same in dark mode.
+struct StoryCard: View {
     let place: Restaurant
-    let headline: String
+    let people: [Participant]
+    let outfit: Outfit
+
+    private let ink = Color(red: 0x3A / 255, green: 0x2A / 255, blue: 0x20 / 255)
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            PlacePhotoView(photo: place.photos.first)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(headline).font(Theme.TextStyle.body.font).foregroundStyle(.white.opacity(0.9))
-                Text(place.name).gpText(.bigMoment).foregroundStyle(.white)
-                HStack(spacing: 8) {
-                    Image("Goose").resizable().scaledToFit().frame(width: 36, height: 36)
-                    Text("picked with GoosePick").font(Theme.TextStyle.small.font).foregroundStyle(.white.opacity(0.85))
-                }
+        VStack(spacing: 10) {
+            LogoText(size: 40)
+                .padding(.top, 36)
+            Spacer()
+            if case .placeholder(let symbol, _) = place.photos.first {
+                Text(symbol).font(.system(size: 90))
+            } else {
+                PlacePhotoView(photo: place.photos.first)
+                    .frame(width: 200, height: 200)
+                    .clipShape(RoundedRectangle(cornerRadius: 28))
             }
-            .padding(24)
+            Text("we're eating at").font(.system(size: 20))
+            Text(place.name)
+                .font(.system(size: 40, weight: .heavy))
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.6)
+            Text("\(String(format: "%.1f", place.rating)) ★ · \(place.cuisine.rawValue) · \(place.priceText)")
+                .font(.system(size: 16))
+            AvatarStack(people: people, size: 40)
+                .padding(.top, 6)
+            Spacer()
+            HStack(alignment: .bottom) {
+                Text("picked with GoosePick").font(.system(size: 15, weight: .bold))
+                Spacer()
+                DressedGoose(outfit: outfit, size: 96)
+            }
         }
-        .frame(width: 360, height: 480)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Layout.cardRadius))
+        .foregroundStyle(ink)
+        .padding(.horizontal, 28)
+        .padding(.bottom, 24)
+        .frame(width: 360, height: 640)
+        .background(Color(hex: 0xFFE0C3))
     }
 }
 

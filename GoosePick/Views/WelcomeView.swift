@@ -239,44 +239,176 @@ struct ProfileSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
+    @State private var detailsFor: Restaurant?
+    @State private var lockedHint: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            if let account = model.account {
-                HStack(spacing: 14) {
-                    AvatarView(friend: account.asFriend, size: 56)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(account.firstName).gpText(.bodyBold).foregroundStyle(Theme.Colors.crayon)
-                        Text("@\(account.username)").gpText(.small).foregroundStyle(Theme.Colors.hatGray)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if let account = model.account {
+                    HStack(spacing: 14) {
+                        AvatarView(friend: account.asFriend, size: 56)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(account.firstName).gpText(.bodyBold).foregroundStyle(Theme.Colors.crayon)
+                            Text("@\(account.username)").gpText(.small).foregroundStyle(Theme.Colors.hatGray)
+                        }
+                        Spacer()
+                        GooseView(size: 64)
+                    }
+                }
+
+                HStack(spacing: 10) {
+                    stat("\(model.wrapped.picks)", "picks")
+                    stat("\(model.topSpots.count)", "spots ranked")
+                    stat("\(model.bestStreak) wk", "best streak")
+                }
+
+                stickers
+                closet
+                topSpots
+
+                Toggle(isOn: Binding(
+                    get: { scheme == .dark },
+                    set: { model.appearance = $0 ? .dark : .light }
+                )) {
+                    Text("dark mode").gpText(.body).foregroundStyle(Theme.Colors.crayon)
+                }
+                .tint(Theme.Colors.beak)
+
+                if model.appearance != .system {
+                    Button("match my phone") { model.appearance = .system }
+                        .gpText(.small)
+                        .foregroundStyle(Theme.Colors.deepBeak)
+                }
+
+                Button("log out") {
+                    dismiss()
+                    model.logOut()
+                }
+                .buttonStyle(.outline)
+            }
+            .padding(Theme.Layout.screenPadding)
+            .padding(.top, 12)
+        }
+        .background(Theme.Colors.feather)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .sheet(item: $detailsFor) { PlaceDetailsSheet(place: $0) }
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.Colors.crayon)
+            Text(label).gpText(.small).foregroundStyle(Theme.Colors.hatGray)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.Colors.cream))
+    }
+
+    private func sectionTitle(_ title: String, _ detail: String) -> some View {
+        HStack {
+            Text(title).gpText(.bodyBold).foregroundStyle(Theme.Colors.crayon)
+            Spacer()
+            Text(detail).gpText(.small).foregroundStyle(Theme.Colors.hatGray)
+        }
+    }
+
+    private var stickers: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionTitle("stickers", "\(model.earnedStickers.count) of \(Sticker.all.count)")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 14) {
+                ForEach(Sticker.all) { sticker in
+                    let earned = model.earnedStickers.contains(sticker.id)
+                    VStack(spacing: 6) {
+                        Text(sticker.icon)
+                            .font(.system(size: 26))
+                            .grayscale(earned ? 0 : 1)
+                            .opacity(earned ? 1 : 0.45)
+                            .frame(width: 58, height: 58)
+                            .background(Circle().fill(earned ? sticker.fill : Color.clear))
+                            .overlay(
+                                Circle().strokeBorder(earned ? Theme.Colors.crayon : Theme.Colors.hatLight,
+                                                      style: StrokeStyle(lineWidth: 3, dash: earned ? [] : [5, 4]))
+                            )
+                        Text(earned ? sticker.name : sticker.how)
+                            .font(.system(size: 11))
+                            .foregroundStyle(earned ? Theme.Colors.crayon : Theme.Colors.hatGray)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(3)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(earned ? "\(sticker.name), earned" : "\(sticker.name), locked: \(sticker.how)")
+                }
+            }
+        }
+    }
+
+    private var closet: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionTitle("goose closet", lockedHint ?? "stickers unlock outfits")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Outfit.allCases) { outfit in
+                        let unlocked = model.isUnlocked(outfit)
+                        let on = model.outfit == outfit
+                        Button {
+                            Haptics.light()
+                            if unlocked {
+                                withAnimation(Theme.Motion.spring) { model.outfit = outfit }
+                                lockedHint = nil
+                            } else {
+                                lockedHint = "earn \(outfit.stickersNeeded) stickers for the \(outfit.name)"
+                            }
+                        } label: {
+                            VStack(spacing: 4) {
+                                DressedGoose(outfit: outfit, size: 54)
+                                    .padding(.top, 6)
+                                Text(unlocked ? outfit.name : "🔒 \(outfit.stickersNeeded)")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.Colors.crayon)
+                            }
+                            .frame(width: 82)
+                            .padding(.vertical, 8)
+                            .background(RoundedRectangle(cornerRadius: 16).fill(Theme.Colors.cream))
+                            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(on ? Theme.Colors.crayon : .clear, lineWidth: 2))
+                            .opacity(unlocked ? 1 : 0.5)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(unlocked ? outfit.name : "\(outfit.name), locked")
+                        .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
             }
-
-            Toggle(isOn: Binding(
-                get: { scheme == .dark },
-                set: { model.appearance = $0 ? .dark : .light }
-            )) {
-                Text("dark mode").gpText(.body).foregroundStyle(Theme.Colors.crayon)
-            }
-            .tint(Theme.Colors.beak)
-
-            Button("match my phone") { model.appearance = .system }
-                .gpText(.small)
-                .foregroundStyle(Theme.Colors.deepBeak)
-                .opacity(model.appearance == .system ? 0 : 1)
-
-            Spacer()
-
-            Button("log out") {
-                dismiss()
-                model.logOut()
-            }
-            .buttonStyle(.outline)
         }
-        .padding(Theme.Layout.screenPadding)
-        .padding(.top, 12)
-        .background(Theme.Colors.feather)
-        .presentationDetents([.height(320)])
-        .presentationDragIndicator(.visible)
+    }
+
+    private var topSpots: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("your top spots").gpText(.bodyBold).foregroundStyle(Theme.Colors.crayon)
+            VStack(spacing: 0) {
+                ForEach(Array(model.topSpots.enumerated()), id: \.element) { index, name in
+                    if index > 0 { Divider().overlay(Theme.Colors.hatLight) }
+                    let place = model.restaurant(named: name)
+                    Button { detailsFor = place } label: {
+                        HStack(spacing: 12) {
+                            Text("\(index + 1)").gpText(.bodyBold).foregroundStyle(Theme.Colors.deepBeak)
+                                .frame(width: 20, alignment: .leading)
+                            PlacePhotoView(photo: place?.photos.first)
+                                .frame(width: 34, height: 34)
+                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                            Text(name).gpText(.body).foregroundStyle(Theme.Colors.crayon)
+                            Spacer()
+                        }
+                        .padding(.vertical, 9)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: Theme.Layout.cardRadius).fill(Theme.Colors.mist))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Layout.cardRadius).strokeBorder(Theme.Colors.hatLight, lineWidth: 1.5))
+        }
     }
 }

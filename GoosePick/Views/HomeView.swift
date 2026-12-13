@@ -6,6 +6,8 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var showingProfile = false
     @State private var detailsFor: Restaurant?
+    @State private var showingWrapped = false
+    @State private var ranking: RankSession?
 
     var body: some View {
         @Bindable var model = model
@@ -13,17 +15,36 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 header
+                WrappedCard { showingWrapped = true }
+                if let visit = model.pendingVisit {
+                    DidYouGoCard(visit: visit, place: model.restaurant(named: visit.placeName)) { went in
+                        if went {
+                            ranking = model.startRanking()
+                        } else {
+                            withAnimation(Theme.Motion.spring) { model.pendingVisit = nil }
+                        }
+                    }
+                }
                 groupCards
+                friendsLately
                 recentPicks
-                GooseView(size: 80)
+                GooseView(size: 80, greeting: model.cheered ? nil : model.cheerLine)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
+                    .onAppear { model.cheered = true }
             }
             .padding(.horizontal, Theme.Layout.screenPadding)
             .padding(.bottom, 110)   // room for the tab bar
         }
         .background {
             Theme.Colors.feather.ignoresSafeArea()
+        }
+        .overlay(alignment: .top) { StickerBanner() }
+        .fullScreenCover(isPresented: $showingWrapped) {
+            WrappedView()
+        }
+        .sheet(item: $ranking) { session in
+            RankSheet(session: session)
         }
         .sheet(item: $detailsFor) { place in
             PlaceDetailsSheet(place: place)
@@ -106,9 +127,22 @@ struct HomeView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             AvatarStack(people: members.map { Participant(friend: $0) }, size: 40)
                             Spacer(minLength: 0)
-                            Text(group.name)
-                                .gpText(.bodyBold)
-                                .foregroundStyle(Theme.Colors.crayon)
+                            HStack(spacing: 6) {
+                                Text(group.name)
+                                    .gpText(.bodyBold)
+                                    .foregroundStyle(Theme.Colors.crayon)
+                                    .lineLimit(1)
+                                Spacer(minLength: 0)
+                                if let weeks = model.streaks[group.id], weeks > 0 {
+                                    Text("🔥 \(weeks)")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundStyle(Theme.Colors.crayon)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .background(Capsule().fill(Theme.Colors.feather))
+                                        .accessibilityLabel("\(weeks) week streak")
+                                }
+                            }
                             Text(members.map(\.firstName).joined(separator: ", "))
                                 .gpText(.small)
                                 .foregroundStyle(Theme.Colors.hatGray)
@@ -139,6 +173,24 @@ struct HomeView: View {
                     )
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: Friends
+
+    /// What friends have been up to. Only added friends, never anyone's location.
+    private var friendsLately: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("friends lately").gpText(.bodyBold).foregroundStyle(Theme.Colors.crayon)
+            ForEach(model.feed) { item in
+                HStack(spacing: 12) {
+                    AvatarView(friend: model.friend(item.friendID), size: 36)
+                    Text(item.text).gpText(.body).foregroundStyle(Theme.Colors.crayon)
+                    Spacer(minLength: 4)
+                    Text(item.when).gpText(.small).foregroundStyle(Theme.Colors.hatGray)
+                }
+                .padding(.vertical, 8)
+            }
         }
     }
 
@@ -212,5 +264,92 @@ enum MealTime {
         case 22...23, 0...1: return "late night snack"
         default: return nil
         }
+    }
+}
+
+// MARK: - Wrapped, "did you go?", sticker banner
+
+/// Dark card that opens the yearly recap.
+private struct WrappedCard: View {
+    let open: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.light()
+            open()
+        } label: {
+            HStack(spacing: 14) {
+                Text("🎁").font(.system(size: 30))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("your 2026 GoosePick wrapped").gpText(.bodyBold)
+                    Text("top spots, top cuisine, your eating buddy").gpText(.small).opacity(0.75)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right").font(.system(size: 15, weight: .bold))
+            }
+            .foregroundStyle(Theme.Colors.feather)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: Theme.Layout.cardRadius).fill(Theme.Colors.crayon))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// After a pick: "did you go?" Yes leads to ranking it on your top list.
+private struct DidYouGoCard: View {
+    let visit: PendingVisit
+    let place: Restaurant?
+    let answer: (Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                PlacePhotoView(photo: place?.photos.first)
+                    .frame(width: 44, height: 44)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("did you go to \(visit.placeName)?").gpText(.bodyBold).foregroundStyle(Theme.Colors.crayon)
+                    if !visit.with.isEmpty {
+                        Text("picked with \(visit.with)").gpText(.small).foregroundStyle(Theme.Colors.hatGray)
+                    }
+                }
+            }
+            HStack(spacing: 10) {
+                Button("yes, we went") { Haptics.light(); answer(true) }
+                    .buttonStyle(.beak)
+                Button("not yet") { answer(false) }
+                    .buttonStyle(.outline)
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: Theme.Layout.cardRadius).fill(Theme.Colors.mist))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Layout.cardRadius).strokeBorder(Theme.Colors.hatLight, lineWidth: 1.5))
+    }
+}
+
+/// "new sticker: 🔥 4 week streak" slides down for a moment when you earn one.
+struct StickerBanner: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Group {
+            if let sticker = model.newSticker {
+                Text("new sticker: \(sticker.icon) \(sticker.name)")
+                    .gpText(.bodyBold)
+                    .foregroundStyle(Theme.Colors.feather)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .background(Capsule().fill(Theme.Colors.crayon))
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .task(id: sticker.id) {
+                        Haptics.success()
+                        try? await Task.sleep(nanoseconds: 2_600_000_000)
+                        withAnimation(Theme.Motion.spring) { model.newSticker = nil }
+                    }
+            }
+        }
+        .animation(Theme.Motion.spring, value: model.newSticker?.id)
     }
 }
