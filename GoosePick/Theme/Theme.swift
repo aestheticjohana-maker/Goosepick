@@ -56,6 +56,10 @@ enum Theme {
         static let skyPastel  = Color(light: 0xCFE6F5, dark: 0x263646)
         static let blush      = Color(light: 0xF9D5DA, dark: 0x4A2E34)
         static let lavender   = Color(light: 0xE2DAF3, dark: 0x3A3350)
+        // Deeper pastels for the pick screen's background shapes.
+        static let petal      = Color(light: 0xF4AFC0, dark: 0x6A3A47)
+        static let leaf       = Color(light: 0xA8D69A, dark: 0x2F5236)
+        static let vine       = Color(light: 0xA9CBEA, dark: 0x2E4660)
         /// Avatar circles cycle through these so friends are easy to tell apart.
         static let avatarFills = [creamsicle, mint, skyPastel, blush, butter, lavender]
 
