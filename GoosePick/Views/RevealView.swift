@@ -65,6 +65,7 @@ struct RevealView: View {
     @State private var flashDone = false
     @State private var landed = false
     @State private var showBackups = false
+    @State private var detailsFor: Restaurant?
     @State private var shareImage: Image?
 
     private var place: Restaurant { reveal.winner.restaurant }
@@ -79,6 +80,9 @@ struct RevealView: View {
                 winnerScreen
             }
         }
+        .sheet(item: $detailsFor) { place in
+            PlaceDetailsSheet(place: place)
+        }
         .sheet(isPresented: $showBackups) {
             BackupsSheet(session: session, reveal: reveal)
                 .presentationDetents([.medium, .large])
@@ -92,19 +96,27 @@ struct RevealView: View {
                 .scaleEffect(landed || reduceMotion ? 1 : 0.6)
                 .opacity(landed ? 1 : 0)
 
-            LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
-                .ignoresSafeArea()
-
             VStack(alignment: .leading, spacing: 8) {
                 Text(PickResolver.headline(yes: reveal.winner.yesCount, of: reveal.voters))
                     .gpText(.body)
                     .foregroundStyle(Theme.Colors.onPhoto.opacity(0.9))
-                Text(place.name)
-                    .gpText(.bigMoment)
-                    .foregroundStyle(Theme.Colors.onPhoto)
-                    .offset(y: landed ? 0 : 30)
-                    .opacity(landed ? 1 : 0)
-                    .animation(Theme.Motion.reveal.delay(0.2), value: landed)
+                Button {
+                    detailsFor = place
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(place.name)
+                            .gpText(.bigMoment)
+                            .foregroundStyle(Theme.Colors.onPhoto)
+                            .multilineTextAlignment(.leading)
+                        Text("what they sell ›")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(Theme.Colors.creamsicle)
+                    }
+                }
+                .buttonStyle(.plain)
+                .offset(y: landed ? 0 : 30)
+                .opacity(landed ? 1 : 0)
+                .animation(Theme.Motion.reveal.delay(0.2), value: landed)
                 Text(PickResolver.likeLine(for: reveal.winner, voters: reveal.voters, showNames: session.settings.showWhoLiked))
                     .gpText(.small)
                     .foregroundStyle(Theme.Colors.onPhoto.opacity(0.75))
@@ -136,7 +148,8 @@ struct RevealView: View {
                     .padding(.top, 6)
                 }
             }
-            .padding(.horizontal, Theme.Layout.screenPadding)
+            .photoPanel(padding: 18)
+            .padding(.horizontal, 12)
             .padding(.bottom, 12)
 
             VStack {
@@ -190,7 +203,6 @@ private struct ShareCard: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             PlacePhotoView(photo: place.photos.first)
-            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 6) {
                 Text(headline).font(Theme.TextStyle.body.font).foregroundStyle(.white.opacity(0.9))
                 Text(place.name).gpText(.bigMoment).foregroundStyle(.white)
@@ -213,6 +225,7 @@ private struct BackupsSheet: View {
     let reveal: PickSession.Reveal
     @State private var groupName = ""
     @State private var saved = false
+    @State private var detailsFor: Restaurant?
 
     var body: some View {
         ScrollView {
@@ -220,6 +233,7 @@ private struct BackupsSheet: View {
                 if !reveal.backups.isEmpty {
                     Text("backups").gpText(.title).foregroundStyle(Theme.Colors.crayon)
                     ForEach(reveal.backups) { ranked in
+                        Button { detailsFor = ranked.restaurant } label: {
                         HStack(spacing: 12) {
                             PlacePhotoView(photo: ranked.restaurant.photos.first)
                                 .frame(width: 52, height: 52)
@@ -230,7 +244,10 @@ private struct BackupsSheet: View {
                                     .gpText(.small).foregroundStyle(Theme.Colors.hatGray)
                             }
                             Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Theme.Colors.deepBeak)
                         }
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
 
@@ -263,6 +280,9 @@ private struct BackupsSheet: View {
             .padding(Theme.Layout.screenPadding)
         }
         .background(Theme.Colors.cream)
+        .sheet(item: $detailsFor) { place in
+            PlaceDetailsSheet(place: place)
+        }
     }
 }
 
@@ -324,12 +344,12 @@ struct RematchView: View {
                 } label: {
                     ZStack(alignment: .bottomLeading) {
                         PlacePhotoView(photo: place.photos.first)
-                        LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(place.name).gpText(.title).foregroundStyle(Theme.Colors.onPhoto)
                             Text(place.infoLine).gpText(.small).foregroundStyle(Theme.Colors.onPhoto.opacity(0.85))
                         }
-                        .padding(16)
+                        .photoPanel()
+                        .padding(12)
                     }
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Layout.cardRadius))
                     .overlay(

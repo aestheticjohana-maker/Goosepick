@@ -64,7 +64,39 @@ enum SampleRestaurants {
             latitude: 40.7128 + miles / 69.0 * 0.6,
             longitude: -74.0060 + miles / 52.0 * 0.6,
             photos: photos,
-            sourceCredit: "sample data"
+            sourceCredit: "sample data",
+            about: details[name]?.about ?? "",
+            popular: details[name]?.popular ?? []
         )
     }
+
+    /// Made-up descriptions and popular items, until Google Places fills these in.
+    private static let details: [String: (about: String, popular: [String])] = [
+        "Tacos El Gordito": ("Street tacos on fresh corn tortillas, griddled to order. Late-night counter with a salsa bar.", ["al pastor tacos", "birria quesadilla with consommé", "elote cup"]),
+        "Noodle Bar 88": ("Hand-pulled noodles in rich broths, plus small plates to share.", ["spicy beef noodle soup", "dan dan noodles", "cucumber salad"]),
+        "Slice Society": ("New York style pizza by the slice or the whole pie. Quick, cheap, big slices.", ["pepperoni slice", "hot honey square", "garlic knots"]),
+        "Sundae Service": ("Small-batch ice cream and soft serve with lots of toppings.", ["matcha soft serve", "brown butter sundae", "affogato"]),
+        "Big Bun Burgers": ("Smash burgers, crinkle fries and thick shakes.", ["double smash burger", "animal-style fries", "cookie shake"]),
+        "Curry Up": ("North Indian curries, fresh naan and rice bowls. Lots of vegan options.", ["butter chicken", "chana masala", "garlic naan"]),
+        "Pita Pit Stop": ("Pitas, bowls and plates with house-made hummus and sauces.", ["chicken shawarma pita", "falafel bowl", "loaded fries with garlic sauce"]),
+        "Mama Rosa's": ("Sit-down Italian with fresh pasta and wood-fired dishes. Good for birthdays.", ["vodka rigatoni", "chicken parm", "tiramisu"]),
+        "Short Stack Diner": ("Classic diner breakfast all day, open 24 hours.", ["buttermilk pancakes", "chicken and waffles", "breakfast burrito"]),
+        "Seoul Bowl": ("Korean rice bowls, fried chicken and stews.", ["bibimbap", "Korean fried chicken", "kimchi jjigae"]),
+        "Burrito Barn": ("Big burritos and bowls built your way, cheap and filling.", ["carne asada burrito", "veggie bowl", "chips and guac"]),
+        "Crust Fund": ("Sourdough pizza with creative toppings and gluten-free crust.", ["margherita", "mushroom truffle pie", "burrata salad"]),
+        "The Melt Down": ("Grilled cheese sandwiches and tomato soup, done many ways.", ["classic grilled cheese and tomato soup", "mac and cheese melt", "pesto melt"]),
+        "Pho Real": ("Vietnamese pho, banh mi and fresh rolls.", ["rare beef pho", "lemongrass chicken banh mi", "spring rolls"]),
+        "Halal Cart Co.": ("Halal cart classics over rice with white and red sauce. Open till 3am.", ["chicken over rice", "lamb gyro", "falafel platter"]),
+        "Dough Bros Donuts": ("Fresh yeast and cake donuts, plus coffee.", ["glazed raised donut", "maple bacon bar", "cold brew"]),
+        "Wing Theory": ("Wings in a dozen sauces, from mild to very hot.", ["lemon pepper wings", "honey chipotle wings", "waffle fries"]),
+        "Tandoori Nights": ("Tandoor-cooked dishes and curries, family style.", ["tandoori chicken", "lamb rogan josh", "mango lassi"]),
+        "Green Fork": ("Salads, grain bowls and wraps with mostly plant-based options.", ["harvest bowl", "crispy tofu wrap", "lemon tahini salad"]),
+        "Sushi Go Round": ("Conveyor-belt sushi and hand rolls. Plates priced by color.", ["salmon nigiri", "spicy tuna hand roll", "miso soup"]),
+        "Waffle Wagon": ("Liège waffles, sweet or savory, from a counter that closes mid-afternoon.", ["strawberry nutella waffle", "fried chicken waffle", "biscoff waffle"]),
+        "Nonna's Kitchen": ("Homestyle Italian, big portions to share.", ["lasagna", "chicken marsala", "cannoli"]),
+        "Quesadilla Queen": ("Quesadillas of every kind, plus aguas frescas.", ["birria quesadilla", "mushroom and poblano quesadilla", "horchata"]),
+        "Boba & Bao": ("Bubble tea and steamed bao buns.", ["brown sugar boba milk", "pork belly bao", "taro slush"]),
+        "The Gilded Fig": ("Dressy Mediterranean small plates and wood-grilled mains.", ["whipped feta with honey", "grilled branzino", "lamb kofta"]),
+        "Fry Day": ("Fries and loaded fry baskets with lots of dips.", ["truffle fries", "loaded cheese fries", "sweet potato fries"])
+    ]
 }

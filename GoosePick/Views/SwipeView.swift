@@ -27,7 +27,8 @@ struct SwipeView: View {
                 }
 
                 if let card = session.currentCard {
-                    SwipeCard(place: card, photoIndex: photoIndex, dragX: drag.width, filters: session.settings.dietary)
+                    SwipeCard(place: card, photoIndex: photoIndex, dragX: drag.width, filters: session.settings.dietary,
+                              onInfo: { detailsFor = card })
                         .offset(drag)
                         .rotationEffect(.degrees(reduceMotion ? 0 : Double(drag.width / 22)), anchor: .bottom)
                         .opacity(reduceMotion && isFlying ? 0 : 1)
@@ -90,10 +91,7 @@ struct SwipeView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(
-            LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea(edges: .top)
-        )
+        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
     }
 
     private var undoButton: some View {
@@ -169,16 +167,12 @@ struct SwipeCard: View {
     let photoIndex: Int
     let dragX: CGFloat
     var filters: Set<Dietary> = []
+    /// Tap the info box to read what the place sells.
+    var onInfo: () -> Void = {}
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             PlacePhotoView(photo: place.photos.isEmpty ? nil : place.photos[min(photoIndex, place.photos.count - 1)])
-                .ignoresSafeArea()
-
-            // Soft dark gradient on the bottom quarter.
-            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 300)
-                .frame(maxHeight: .infinity, alignment: .bottom)
                 .ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: 6) {
@@ -199,22 +193,31 @@ struct SwipeCard: View {
                             .foregroundStyle(Theme.Colors.onPhoto.opacity(0.7))
                     }
                 }
-                // Photo credit. Google requires "Google Maps" and the photographer's name.
-                Text(creditLine)
-                    .font(.system(size: Theme.TextStyle.credit.size))
-                    .foregroundStyle(Theme.Colors.onPhoto.opacity(0.7))
-                    .padding(.top, 4)
+                HStack {
+                    // Photo credit. Google requires "Google Maps" and the photographer's name.
+                    Text(creditLine)
+                        .font(.system(size: Theme.TextStyle.credit.size))
+                        .foregroundStyle(Theme.Colors.onPhoto.opacity(0.6))
+                    Spacer()
+                    Text("what they sell ›")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Theme.Colors.creamsicle)
+                }
+                .padding(.top, 4)
             }
-            .padding(.horizontal, 20)
+            .photoPanel()
+            .contentShape(Rectangle())
+            .onTapGesture { onInfo() }
+            .accessibilityAddTraits(.isButton)
+            .padding(.horizontal, 12)
             .padding(.bottom, 64)
 
             photoDots
         }
-        // An orange glow on the right edge grows as you drag toward goose.
-        .overlay(alignment: .trailing) {
-            LinearGradient(colors: [.clear, Theme.Colors.beak.opacity(0.75)], startPoint: .leading, endPoint: .trailing)
-                .frame(width: 140)
-                .opacity(Double(max(0, min(1, dragX / Theme.Motion.swipeThreshold))))
+        // A flat orange tint grows as you drag toward goose.
+        .overlay {
+            Theme.Colors.beak
+                .opacity(0.35 * Double(max(0, min(1, dragX / Theme.Motion.swipeThreshold))))
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
         }
@@ -267,25 +270,56 @@ struct PlaceDetailsSheet: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(place.name).gpText(.title).foregroundStyle(Theme.Colors.crayon)
-            Text(place.infoLine).gpText(.body).foregroundStyle(Theme.Colors.crayon)
-            Text("\(place.ratingCount) reviews · \(place.hoursText)")
-                .gpText(.small).foregroundStyle(Theme.Colors.hatGray)
-            if !place.dietary.isEmpty {
-                Text(place.dietary.map(\.label).sorted().joined(separator: " · "))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 14) {
+                    PlacePhotoView(photo: place.photos.first)
+                        .frame(width: 64, height: 64)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(place.name).gpText(.title).foregroundStyle(Theme.Colors.crayon)
+                        Text(place.infoLine).gpText(.small).foregroundStyle(Theme.Colors.hatGray)
+                    }
+                }
+                if !place.about.isEmpty {
+                    Text(place.about).gpText(.body).foregroundStyle(Theme.Colors.crayon)
+                }
+                if !place.popular.isEmpty {
+                    Text("what's popular").gpText(.bodyBold).foregroundStyle(Theme.Colors.crayon)
+                    ForEach(Array(place.popular.enumerated()), id: \.offset) { i, item in
+                        HStack(spacing: 12) {
+                            Text("\(i + 1)")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(Theme.Colors.crayon)
+                                .frame(width: 26, height: 26)
+                                .background(Circle().fill(Theme.Colors.creamsicle))
+                            Text(item).gpText(.body).foregroundStyle(Theme.Colors.crayon)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.Colors.feather))
+                    }
+                }
+                Text("\(place.ratingCount) reviews · \(place.hoursText)")
                     .gpText(.small).foregroundStyle(Theme.Colors.hatGray)
+                if !place.dietary.isEmpty {
+                    Text("has " + place.dietary.map(\.label).sorted().joined(separator: " · ") + " options")
+                        .gpText(.small).foregroundStyle(Theme.Colors.hatGray)
+                }
+                // Guess: real menus, popular items and reviews come with Google Places data.
+                Button("view on Google Maps") {
+                    if let url = Links.googleMaps(for: place) { openURL(url) }
+                }
+                .buttonStyle(.outline)
+                .padding(.top, 6)
             }
-            Spacer()
-            // Guess: menu links and reviews come with real Google Places data.
-            Button("view on Google Maps") {
-                if let url = Links.googleMaps(for: place) { openURL(url) }
-            }
-            .buttonStyle(.outline)
+            .padding(Theme.Layout.screenPadding)
+            .padding(.top, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(Theme.Layout.screenPadding)
-        .padding(.top, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.Colors.cream)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }

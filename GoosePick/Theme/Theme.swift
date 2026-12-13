@@ -34,8 +34,7 @@ enum Theme {
 
         // Welcome screen scenery: flat shapes. Blue sky, white clouds, rolling green hills.
         // Night version in dark mode.
-        static let skyTop     = Color(light: 0x7FB3E0, dark: 0x141126)
-        static let skyBottom  = Color(light: 0xD3E8F7, dark: 0x2B2445)
+        static let sky        = Color(light: 0x92C4EA, dark: 0x1B1730)
         static let moon       = Color(light: 0xF3EEE8, dark: 0xF3EEE8)
         static let cloud      = Color(light: 0xFFFFFF, dark: 0x3A3458)
         static let hillFar    = Color(light: 0x6E9B3A, dark: 0x1C3519)
@@ -46,6 +45,8 @@ enum Theme {
 
         /// Text that sits on a Beak button. Crayon in both modes (about 5.5:1 contrast).
         static let onBeak     = Color(light: 0x1F1B18, dark: 0x1F1B18)
+        /// Flat dark box behind text on photos. No gradients anywhere in the app.
+        static let photoPanel = Color(red: 24 / 255, green: 18 / 255, blue: 14 / 255).opacity(0.8)
         /// Text on top of photos.
         static let onPhoto    = Color.white
     }

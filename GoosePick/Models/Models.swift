@@ -91,6 +91,10 @@ struct Restaurant: Identifiable, Hashable, Codable {
     var photos: [RestaurantPhoto]
     /// "Google Maps" for real data. Sample data says so plainly.
     var sourceCredit: String
+    /// What the place sells, one or two sentences. Shown when you tap a card.
+    var about: String = ""
+    /// Its most popular items, best first.
+    var popular: [String] = []
 
     var priceText: String { String(repeating: "$", count: max(1, min(4, priceLevel))) }
 

@@ -232,9 +232,7 @@ struct SnapPhoto: View {
             Image(uiImage: image).resizable().scaledToFill()
         } else if case .placeholder(let symbol, let hue) = snap.placeholder {
             ZStack {
-                LinearGradient(colors: [Color(hue: hue, saturation: 0.45, brightness: 0.55),
-                                        Color(hue: (hue + 0.08).truncatingRemainder(dividingBy: 1), saturation: 0.55, brightness: 0.3)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Color(hue: hue, saturation: 0.45, brightness: 0.42)
                 Text(symbol).font(.system(size: emojiSize))
             }
         } else {

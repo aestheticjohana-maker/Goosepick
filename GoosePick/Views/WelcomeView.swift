@@ -16,21 +16,25 @@ struct WelcomeView: View {
                 }
                 .padding(.top, 8)
 
-                Text("GoosePick")
-                    .font(.system(size: 48, weight: .heavy))
-                    .tracking(-1.4)
-                    .foregroundStyle(Theme.Colors.crayon)
-                    .padding(.top, 40)
-                Text("swipe on food spots with friends.\nonly the ones everyone likes win.")
-                    .gpText(.body)
-                    .foregroundStyle(Theme.Colors.crayon.opacity(0.78))
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 12)
-
                 Spacer()
 
-                WaddlingGoose(size: 150)
-                    .padding(.bottom, -8)
+                // Goose and name together, centered.
+                VStack(spacing: 6) {
+                    WaddlingGoose(size: 150)
+                    Text("GoosePick")
+                        .font(.system(size: 48, weight: .heavy))
+                        .tracking(-1.4)
+                        .foregroundStyle(Theme.Colors.crayon)
+                    Text("swipe on food spots with friends.\nonly the ones everyone likes win.")
+                        .gpText(.body)
+                        .foregroundStyle(Theme.Colors.crayon.opacity(0.78))
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 6)
+                }
+                .frame(maxWidth: .infinity)
+
+                Spacer()
+                Spacer()
 
                 VStack(spacing: Theme.Layout.gap) {
                     Button("sign up") {
@@ -101,8 +105,7 @@ struct WelcomeScenery: View {
             let at: (CGFloat, CGFloat) -> CGPoint = { x, y in CGPoint(x: x * s, y: y * s + dy) }
 
             ZStack(alignment: .topLeading) {
-                LinearGradient(colors: [Theme.Colors.skyTop, Theme.Colors.skyBottom],
-                               startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.75))
+                Theme.Colors.sky
 
                 if dark {
                     ForEach(Array(stars.enumerated()), id: \.offset) { _, p in
@@ -113,7 +116,7 @@ struct WelcomeScenery: View {
                     // Crescent: a full circle with a sky-colored circle over one side.
                     Circle().fill(Theme.Colors.moon.opacity(0.92))
                         .frame(width: 68 * s, height: 68 * s).position(at(300, 250))
-                    Circle().fill(Theme.Colors.skyTop.opacity(0.9))
+                    Circle().fill(Theme.Colors.sky)
                         .frame(width: 60 * s, height: 60 * s).position(at(314, 240))
                 }
 

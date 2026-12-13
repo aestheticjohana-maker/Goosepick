@@ -223,12 +223,9 @@ struct PlacePhotoView: View {
             }
         case .placeholder(let symbol, let hue):
             ZStack {
-                LinearGradient(
-                    colors: [Color(hue: hue, saturation: 0.45, brightness: 0.55),
-                             Color(hue: (hue + 0.08).truncatingRemainder(dividingBy: 1), saturation: 0.55, brightness: 0.3)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing)
+                // One flat color per photo, no gradient.
+                Color(hue: hue, saturation: 0.45, brightness: 0.42)
                 Text(symbol).font(.system(size: 120))
-                    .shadow(color: .black.opacity(0.25), radius: 20, y: 10)
                     .offset(y: -60)
             }
         case .none:
@@ -237,26 +234,27 @@ struct PlacePhotoView: View {
     }
 }
 
-/// Loading state: a gray photo-shaped block with a soft shimmer. No spinner.
+/// Loading state: a flat photo-shaped block that gently pulses. No spinner, no gradient.
 struct ShimmerBlock: View {
-    @State private var phase: CGFloat = -1
+    @State private var dim = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        GeometryReader { geo in
-            Theme.Colors.hatLight
-                .overlay(
-                    LinearGradient(colors: [.clear, .white.opacity(0.35), .clear],
-                                   startPoint: .leading, endPoint: .trailing)
-                        .frame(width: geo.size.width * 0.6)
-                        .offset(x: phase * geo.size.width)
-                        .opacity(reduceMotion ? 0 : 1)
-                )
-                .clipped()
-        }
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.linear(duration: 1.3).repeatForever(autoreverses: false)) { phase = 1.2 }
-        }
+        Theme.Colors.hatLight
+            .opacity(dim ? 0.55 : 1)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { dim = true }
+            }
+    }
+}
+
+extension View {
+    /// Text on a photo sits in a flat dark rounded box (instead of a fade).
+    func photoPanel(padding: CGFloat = 16) -> some View {
+        self
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Theme.Layout.cardRadius).fill(Theme.Colors.photoPanel))
     }
 }

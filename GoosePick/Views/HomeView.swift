@@ -5,6 +5,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var showingProfile = false
+    @State private var detailsFor: Restaurant?
 
     var body: some View {
         @Bindable var model = model
@@ -22,14 +23,10 @@ struct HomeView: View {
             .padding(.horizontal, Theme.Layout.screenPadding)
             .padding(.bottom, 110)   // room for the tab bar
         }
-        .background(alignment: .top) {
-            // The top of home is Creamsicle, fading into white.
-            LinearGradient(colors: [Theme.Colors.creamsicle, Theme.Colors.feather],
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: 360)
-                .ignoresSafeArea()
-        }
         .background(Theme.Colors.feather)
+        .sheet(item: $detailsFor) { place in
+            PlaceDetailsSheet(place: place)
+        }
         .sheet(isPresented: $showingProfile) {
             ProfileSheet()
         }
@@ -82,6 +79,14 @@ struct HomeView: View {
             }
         }
         .padding(.top, 8)
+        .padding(.bottom, 26)
+        // The top of home is a flat Creamsicle block with rounded bottom corners.
+        .background(alignment: .bottom) {
+            UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28)
+                .fill(Theme.Colors.creamsicle)
+                .padding(.horizontal, -Theme.Layout.screenPadding)
+                .padding(.top, -600)   // reaches up under the status bar and overscroll
+        }
     }
 
     // MARK: Saved groups
@@ -129,7 +134,7 @@ struct HomeView: View {
                     .background(RoundedRectangle(cornerRadius: Theme.Layout.rowRadius).fill(Theme.Colors.cream))
             } else {
                 ForEach(model.history.prefix(3)) { pick in
-                    HistoryRow(pick: pick)
+                    HistoryRow(pick: pick) { detailsFor = pick.winner }
                 }
             }
         }
@@ -166,13 +171,12 @@ private struct GoAgainCard: View {
 }
 
 private struct HistoryRow: View {
-    @Environment(\.openURL) private var openURL
     let pick: PastPick
+    /// Opens what the place sells.
+    let onTap: () -> Void
 
     var body: some View {
-        Button {
-            if let url = Links.maps(for: pick.winner) { openURL(url) }
-        } label: {
+        Button(action: onTap) {
             HStack(spacing: 12) {
                 PlacePhotoView(photo: pick.winner.photos.first)
                     .frame(width: 44, height: 44)
