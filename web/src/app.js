@@ -495,7 +495,7 @@ V.reveal = () => {
       <div style="opacity:.9">${esc(headline(r.winner.yes, r.voters))}</div>
       <button class="big rise" data-a="info:${p.id}" style="text-align:left">${esc(p.name)} <span style="font-size:15px;font-weight:700;color:var(--deep);letter-spacing:0;vertical-align:middle">what they sell ›</span></button>
       <div style="font-size:13px;opacity:.75">${esc(likeLine(r.winner, r.voters, s.st.showWho))}</div>
-      <div style="display:flex;gap:12px;padding-top:12px"><button class="btn beak" data-a="maps:${p.id}">open in Maps</button><button class="btn out" style="width:110px;flex:none" data-a="call:${p.id}">call</button></div>
+      <div style="padding-top:12px"><button class="btn beak" data-a="maps:${p.id}">open in Maps</button></div>
       <button data-a="backups" style="font-size:13px;opacity:.8;padding-top:6px">⌃ ${r.backups.length?'backups':'save this group'}</button>
     </div></div>`;
 };
@@ -1056,7 +1056,6 @@ document.addEventListener('click', e => {
     case 'widen': reloadDeck(true); break;
     case 'backups': A.sheet = 'backups'; render(); break;
     case 'maps': case 'gmaps': { const pl = placeById(x); if (pl && pl.maps) window.open(pl.maps, '_blank', 'noopener'); else toast((pl ? pl.name : 'this') + " is a sample spot, so there's no map"); break; }
-    case 'call': { const pl = placeById(x); if (pl && pl.phone) location.href = 'tel:' + pl.phone.replace(/[^\d+]/g, ''); else toast(pl && pl.real ? 'no phone number listed' : (pl ? pl.name : 'this') + " is a sample spot, so there's no number"); break; }
     case 'shareStory': toast('sharing to stories is coming soon'); A.sheet = null; render(); break;
     case 'saveStory': toast('saving the card is coming soon'); break;
     case 'wrapped': A.wrap = 0; A.screen = 'wrapped'; render(); earn('wrapped'); break;
