@@ -1,5 +1,7 @@
 import { GOOSE } from './goose.js';
 import { online, transport, connect, derive, rank, newCode } from './live.js';
+import * as acct from './account.js';
+import { findReal, photoSrc } from './realplaces.js';
 
 {
 const $ = s => document.querySelector(s);
@@ -49,11 +51,17 @@ const PLACES = RAW.map(([name,cuisine,price,rating,miles,hours,soon,diet]) => {
 });
 const ABOUT = {"Tacos El Gordito": ["Street tacos on fresh corn tortillas, griddled to order. Late-night counter with a salsa bar.", ["al pastor tacos", "birria quesadilla with consommé", "elote cup"]], "Noodle Bar 88": ["Hand-pulled noodles in rich broths, plus small plates to share.", ["spicy beef noodle soup", "dan dan noodles", "cucumber salad"]], "Slice Society": ["New York style pizza by the slice or the whole pie. Quick, cheap, big slices.", ["pepperoni slice", "hot honey square", "garlic knots"]], "Sundae Service": ["Small-batch ice cream and soft serve with lots of toppings.", ["matcha soft serve", "brown butter sundae", "affogato"]], "Big Bun Burgers": ["Smash burgers, crinkle fries and thick shakes.", ["double smash burger", "animal-style fries", "cookie shake"]], "Curry Up": ["North Indian curries, fresh naan and rice bowls. Lots of vegan options.", ["butter chicken", "chana masala", "garlic naan"]], "Pita Pit Stop": ["Pitas, bowls and plates with house-made hummus and sauces.", ["chicken shawarma pita", "falafel bowl", "loaded fries with garlic sauce"]], "Mama Rosa's": ["Sit-down Italian with fresh pasta and wood-fired dishes. Good for birthdays.", ["vodka rigatoni", "chicken parm", "tiramisu"]], "Short Stack Diner": ["Classic diner breakfast all day, open 24 hours.", ["buttermilk pancakes", "chicken and waffles", "breakfast burrito"]], "Seoul Bowl": ["Korean rice bowls, fried chicken and stews.", ["bibimbap", "Korean fried chicken", "kimchi jjigae"]], "Burrito Barn": ["Big burritos and bowls built your way, cheap and filling.", ["carne asada burrito", "veggie bowl", "chips and guac"]], "Crust Fund": ["Sourdough pizza with creative toppings and gluten-free crust.", ["margherita", "mushroom truffle pie", "burrata salad"]], "The Melt Down": ["Grilled cheese sandwiches and tomato soup, done many ways.", ["classic grilled cheese and tomato soup", "mac and cheese melt", "pesto melt"]], "Pho Real": ["Vietnamese pho, banh mi and fresh rolls.", ["rare beef pho", "lemongrass chicken banh mi", "spring rolls"]], "Halal Cart Co.": ["Halal cart classics over rice with white and red sauce. Open till 3am.", ["chicken over rice", "lamb gyro", "falafel platter"]], "Dough Bros Donuts": ["Fresh yeast and cake donuts, plus coffee.", ["glazed raised donut", "maple bacon bar", "cold brew"]], "Wing Theory": ["Wings in a dozen sauces, from mild to very hot.", ["lemon pepper wings", "honey chipotle wings", "waffle fries"]], "Tandoori Nights": ["Tandoor-cooked dishes and curries, family style.", ["tandoori chicken", "lamb rogan josh", "mango lassi"]], "Green Fork": ["Salads, grain bowls and wraps with mostly plant-based options.", ["harvest bowl", "crispy tofu wrap", "lemon tahini salad"]], "Sushi Go Round": ["Conveyor-belt sushi and hand rolls. Plates priced by color.", ["salmon nigiri", "spicy tuna hand roll", "miso soup"]], "Waffle Wagon": ["Liège waffles, sweet or savory, from a counter that closes mid-afternoon.", ["strawberry nutella waffle", "fried chicken waffle", "biscoff waffle"]], "Nonna's Kitchen": ["Homestyle Italian, big portions to share.", ["lasagna", "chicken marsala", "cannoli"]], "Quesadilla Queen": ["Quesadillas of every kind, plus aguas frescas.", ["birria quesadilla", "mushroom and poblano quesadilla", "horchata"]], "Boba & Bao": ["Bubble tea and steamed bao buns.", ["brown sugar boba milk", "pork belly bao", "taro slush"]], "The Gilded Fig": ["Dressy Mediterranean small plates and wood-grilled mains.", ["whipped feta with honey", "grilled branzino", "lamb kofta"]], "Fry Day": ["Fries and loaded fry baskets with lots of dips.", ["truffle fries", "loaded cheese fries", "sweet potato fries"]]};
 PLACES.forEach(p => { const a = ABOUT[p.name]; p.about = a[0]; p.popular = a[1]; });
-const info = p => [p.rating.toFixed(1)+' ★',p.cuisine,'$'.repeat(p.price),p.miles<.2?'right here':p.miles.toFixed(1)+' mi'].join(' · ');
+const info = p => [p.rating ? p.rating.toFixed(1)+' ★' : 'new', p.kind && p.real ? p.kind.toLowerCase() : p.cuisine, p.price ? '$'.repeat(p.price) : '', p.miles == null ? '' : p.miles<.2?'right here':p.miles.toFixed(1)+' mi'].filter(Boolean).join(' · ');
+// every place this phone knows: the sample ones plus real ones from picks
+const KNOWN = new Map(PLACES.map(p => [p.id, p]));
+const remember = p => { if (p && p.id) KNOWN.set(p.id, p); return p; };
+const placeById = id => KNOWN.get(id);
+const stubPlace = n => ({id:'n:'+n, name:n, cuisine:'american', price:0, rating:0, miles:null, hours:'', soon:false, diet:[], reviews:0, photos:[(n.length%13)/13], about:'', popular:[], says:[]});
 const PHOTO_FILLS = ['--mint','--creamsicle','--butter','--blush','--lav','--skyp'];
 const photoBg = hue => `var(${PHOTO_FILLS[Math.floor(((hue%1)+1)%1*6)%6]})`;
-const photo = (p, i=0) => `<div class="photo" style="background:${photoBg(p.photos[i]||p.photos[0])}"><span>${EMOJI[p.cuisine]}</span></div>`;
-const thumb = (p, s, r) => `<div class="thumb" style="width:${s}px;height:${s}px;border-radius:${r}px;background:${photoBg(p.photos[0])}"><span style="font-size:${s*.5}px">${EMOJI[p.cuisine]}</span></div>`;
+const realImg = (p, i, w) => p.real && p.photoRefs && p.photoRefs[i] ? `<img class="pimg" src="${esc(photoSrc(p.photoRefs[i], w))}" alt="" loading="lazy" onerror="this.remove()">` : '';
+const photo = (p, i=0) => `<div class="photo" style="background:${photoBg(p.photos[i]||p.photos[0])}"><span>${EMOJI[p.cuisine]||'🍽️'}</span>${realImg(p, i, 900)}</div>`;
+const thumb = (p, s, r) => `<div class="thumb" style="width:${s}px;height:${s}px;border-radius:${r}px;background:${photoBg(p.photos[0])}"><span style="font-size:${s*.5}px">${EMOJI[p.cuisine]||'🍽️'}</span>${s >= 40 ? realImg(p, 0, 200) : ''}</div>`;
 
 const ME = {id:'me',first:'you',user:'you'};
 const FRIENDS = [['f-maya','Maya','mayaeats'],['f-jake','Jake','jakeb'],['f-priya','Priya','priyap'],['f-leo','Leo','leo.k'],
@@ -63,7 +71,8 @@ const TASTES = {'f-maya':['mexican','asian','dessert'],'f-jake':['fast food','pi
   'f-noah':['mexican','mediterranean','pizza'],'f-zoe':['asian','breakfast','dessert']};
 const friend = id => id === 'me' ? ME : FRIENDS.find(f => f.id === id) || A.people[id] || {id, first:'friend', user:''};
 // who this phone is. made once, kept forever (real accounts come later)
-const MY_ID = (() => { try { let v = localStorage.getItem('gp-id'); if (!v) { v = 'u-' + newCode(12); localStorage.setItem('gp-id', v); } return v; } catch (e) { return 'u-' + newCode(12); } })();
+// who this person is: their account id when accounts are on, otherwise an id made once for this phone
+let MY_ID = online ? null : (() => { try { let v = localStorage.getItem('gp-id'); if (!v) { v = 'u-' + newCode(12); localStorage.setItem('gp-id', v); } return v; } catch (e) { return 'u-' + newCode(12); } })();
 
 /* ---------- app state ---------- */
 const A = {people:{}, installSeen:false, installEvt:null, cal:null, snaps:[], screen:'welcome', user:null, auth:null, history:[], groups:[{id:'g-roomies',name:'roommates',members:['f-maya','f-priya','f-ava'],streak:4},{id:'g-lunch',name:'lunch crew',members:['f-jake','f-leo','f-sam','f-noah'],streak:2}],
@@ -122,7 +131,7 @@ const FEED = [
   {who:'f-zoe', text:'Zoe went to Waffle Wagon with 3 friends', when:'yesterday'},
 ];
 function earn(id) { if (A.earned.has(id)) return; A.earned.add(id); const st = STICKERS.find(x=>x.id===id); later(() => toast(`new sticker: ${st.icon} ${st.name}`), 500); }
-const P_ = n => PLACES.find(p => p.name === n);
+const P_ = n => [...KNOWN.values()].find(p => p.name === n) || stubPlace(n);
 function gooseDo(el, kind, text) {
   if (typeof el === 'string') el = $(el); if (!el) return;
   el.classList.remove('honk','yum','meh'); void el.offsetWidth; el.classList.add(kind);
@@ -161,26 +170,51 @@ V.welcome = () => `<div class="scr" style="animation:none">${scene()}
     <div style="margin-top:12px;color:var(--crayon);opacity:.78;max-width:260px">swipe on food spots with friends. only the ones everyone likes win.</div>
     <div style="flex:1.3"></div>
     <div style="width:100%;display:flex;flex-direction:column;gap:12px">
-      ${A.joinCode?`<div class="bold" style="background:var(--feather);border-radius:16px;padding:12px 14px">a friend invited you to a pick! make a quick profile to join.</div>`:''}
-      <button class="btn beak" data-a="auth:signup">${A.joinCode?'join the pick':'get started'}</button>
+      ${A.joinCode?`<div class="bold" style="background:var(--feather);border-radius:16px;padding:12px 14px">a friend invited you to a pick! ${acct.accounts?'sign up or log in':'make a quick profile'} to join.</div>`:''}
+      ${acct.accounts ? `<button class="btn beak" data-a="auth:signup">sign up</button>
+      <button class="btn" style="background:var(--feather)" data-a="auth:login">log in</button>`
+      : `<button class="btn beak" data-a="auth:signup">${A.joinCode?'join the pick':'get started'}</button>`}
     </div>
   </div></div>`;
+V.splash = () => `<div class="scr" style="align-items:center;justify-content:center;animation:none">${gooseImg(120,'wob')}</div>`;
 V.auth = () => {
-  const au = A.auth;
+  const au = A.auth, su = au.mode !== 'login';
   const back = `<button class="x" data-a="authBack" aria-label="back"><svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2L2 8l6 6"/></svg></button>`;
-  const ok = au.name.trim() && /^[a-z0-9._]{3,20}$/.test(au.user) && au.age;
-  return `<div class="scr pad" style="padding-top:44px;padding-bottom:24px;gap:16px">
-    <div style="display:flex;justify-content:space-between;align-items:center">${back}${themeBtn()}</div>
-    <h1 class="big">what should friends call you?</h1>
+  const err = au.err ? `<div class="small" role="alert" style="color:var(--deep);font-weight:700">${esc(au.err)}</div>` : '';
+  let body;
+  if (au.step === 'contact') {
+    body = `<h1 class="big">${su?'make an account':'welcome back'}</h1>
+      <div class="small" style="font-size:15px">we'll ${au.by==='phone'?'text':'email'} you a 6-digit code. no passwords.</div>
+      ${acct.phoneOn?`<div class="chips">${chip('phone',au.by==='phone','by:phone')}${chip('email',au.by==='email','by:email')}</div>`:''}
+      <input class="field" id="contact" ${au.by==='phone'?'type="tel" inputmode="tel" autocomplete="tel" placeholder="(555) 555-0123"':'type="email" inputmode="email" autocomplete="email" placeholder="you@school.edu"'} value="${esc(au.contact)}" autocapitalize="none">
+      ${err}<div style="flex:1"></div>
+      <button class="btn beak" data-a="sendCode" ${contactOk(au)&&!au.busy?'':'disabled'}>${au.busy?'sending...':'send code'}</button>
+      <button class="small" data-a="auth:${su?'login':'signup'}" style="padding:6px">${su?'already have an account? <b style="color:var(--deep)">log in</b>':'new here? <b style="color:var(--deep)">sign up</b>'}</button>`;
+  } else if (au.step === 'code') {
+    const wait = Math.max(0, 60 - Math.floor((Date.now() - au.sentAt)/1000));
+    body = `<h1 class="big">enter the code</h1>
+      <div class="small" style="font-size:15px">we sent 6 digits to ${esc(au.contact)}.${au.by==='email'?' check spam too.':''}</div>
+      <input class="field code" id="code" inputmode="numeric" maxlength="6" placeholder="······" value="${esc(au.code)}" autocomplete="one-time-code">
+      ${err}
+      <button class="small" data-a="resend" ${wait?'disabled':''} style="padding:6px;align-self:flex-start" data-wait>${wait?`new code in ${wait}s`:'<b style="color:var(--deep)">send a new code</b>'}</button>
+      <div style="flex:1"></div>
+      <button class="btn beak" data-a="verify" ${au.code.length===6&&!au.busy?'':'disabled'}>${au.busy?'checking...':'next'}</button>`;
+  } else {
+    const ok = au.name.trim() && /^[a-z0-9._]{3,20}$/.test(au.user) && au.age && !au.busy;
+    const edit = au.mode === 'edit';
+    body = `<h1 class="big">${edit?'edit your profile':'what should friends call you?'}</h1>
     <div style="display:flex;align-items:center;gap:14px">${avatar({first:au.name.trim()||'?'},64)}<div class="small">photo is optional. your initial shows until you add one.</div></div>
     <input class="field" id="pname" placeholder="first name" value="${esc(au.name)}" autocomplete="given-name" maxlength="24">
     <div style="position:relative"><span style="position:absolute;left:14px;top:14px;color:var(--gray)">@</span><input class="field" id="puser" placeholder="username" style="padding-left:30px" value="${esc(au.user)}" autocomplete="off" autocapitalize="none" maxlength="20"></div>
-    <div class="small">friends see this when you join their pick. you can change it later.</div>
-    <button class="check" data-a="age"><i class="${au.age?'on':''}">${au.age?'✓':''}</i>I'm 13 or older</button>
-    <div style="flex:1"></div>
-    <button class="btn beak" data-a="finishSignup" ${ok?'':'disabled'}>let's eat</button>
-  </div>`;
+    <div class="small">3 to 20 letters, numbers, dots or underscores. friends find you by it. you can change it later.</div>
+    ${edit?'':`<button class="check" data-a="age"><i class="${au.age?'on':''}">${au.age?'✓':''}</i>I'm 13 or older</button>`}
+    ${err}<div style="flex:1"></div>
+    <button class="btn beak" data-a="finishSignup" ${ok?'':'disabled'}>${au.busy?'saving...':edit?'save':"let's eat"}</button>`;
+  }
+  return `<div class="scr pad" style="padding-top:44px;padding-bottom:24px;gap:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center">${back}${themeBtn()}</div>${body}</div>`;
 };
+const contactOk = au => au.by === 'phone' ? !!acct.toPhone(au.contact) : acct.okEmail(au.contact);
 
 
 /* ---------- food calendar ---------- */
@@ -405,7 +439,7 @@ function cardHTML(p, pi) {
    <div class="stamp big"></div>
    <div class="panel info" style="bottom:86px"><h2 class="title">${esc(p.name)}</h2><div style="opacity:.9">${esc(info(p))}</div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:baseline"><span style="opacity:.9">${esc(p.hours)}${p.soon?' · closes soon':''}</span>${tags}</div>
-   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><span style="font-size:11px;opacity:.6">sample data</span><span style="font-size:13px;font-weight:700;color:var(--deep)">what they sell ›</span></div></div>`;
+   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><span style="font-size:11px;opacity:.6">${p.real?`Google Maps${p.photoBy&&p.photoBy[pi]&&p.photoBy[pi].length?' · photo '+esc(p.photoBy[pi][0].name):''}`:'sample data'}</span><span style="font-size:13px;font-weight:700;color:var(--deep)">what they sell ›</span></div></div>`;
 }
 
 V.waiting = () => {
@@ -512,7 +546,9 @@ SH.profile = () => {
   <div class="sec"><span class="bold">your top spots</span>
     <div class="card" style="padding:4px 14px;background:var(--mist);border:1.5px solid var(--hl)">${A.top.map((n,i)=>`<button data-a="info:${P_(n).id}" style="display:flex;align-items:center;gap:12px;width:100%;padding:9px 0;text-align:left;${i?'border-top:1px solid var(--hl)':''}"><span class="bold" style="width:20px;color:var(--deep)">${i+1}</span>${thumb(P_(n),34,9)}<span style="flex:1">${esc(n)}</span></button>`).join('')}</div></div>
   <button data-a="theme" style="display:flex;align-items:center;gap:12px;text-align:left;padding:4px 0" role="switch" aria-checked="${isDark()}"><div style="flex:1">dark mode</div><span class="tog ${isDark()?'on':''}"></span></button>
-  <button class="btn out" data-a="logout">log out</button></div></div></div>`;
+  ${acct.accounts?`<button class="btn out" data-a="editProfile">edit name or username</button>`:''}
+  <button class="btn out" data-a="logout">log out</button>
+  ${acct.accounts?`<button class="small" data-a="deleteAccount" style="padding:6px;align-self:center;${A.delArm?'color:var(--deep);font-weight:700':''}">${A.delArm?'tap again to delete your account for good':'delete my account'}</button>`:''}</div></div></div>`;
 };
 SH.story = () => {
   const r = A.s.reveal, p = r.winner.p, ppl = A.s.parts.filter(x=>!x.left).map(x=>x.f);
@@ -558,17 +594,24 @@ SH.snap = () => {
   <div class="pad" style="padding-top:12px;padding-bottom:22px"><button class="btn beak" data-a="saveSnap" ${d.what.trim()?'':'disabled'}>add to calendar</button></div></div>`;
 };
 SH.details = () => {
-  const p = A.detail ? PLACES.find(x => x.id === A.detail) : A.s.deck[A.s.index];
-  return `<div class="dim" data-a="closeSheet"></div><div class="sheet cream" style="max-height:82%"><div class="grab"></div>
-   <div class="scroll"><div class="pad" style="display:flex;flex-direction:column;gap:14px;padding-top:20px;padding-bottom:24px">
-   <div style="display:flex;gap:14px;align-items:center">${thumb(p,64,16)}<div><h2 class="title">${esc(p.name)}</h2><div class="small" style="font-size:14px">${esc(info(p))}</div></div></div>
-   <div>${esc(p.about)}</div>
-   <div class="sec" style="gap:8px"><div class="bold">what's popular</div>
-   ${p.popular.map((it,i)=>`<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--feather)"><span style="width:26px;height:26px;border-radius:50%;background:var(--creamsicle);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none">${i+1}</span>${esc(it)}</div>`).join('')}</div>
+  const p = A.detail ? (placeById(A.detail) || stubPlace(A.detail)) : A.s.deck[A.s.index];
+  const top = `<div style="display:flex;gap:14px;align-items:center">${thumb(p,64,16)}<div><h2 class="title">${esc(p.name)}</h2><div class="small" style="font-size:14px">${esc(info(p))}</div></div></div>`;
+  const pill = (t, i) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--feather)"><span style="width:26px;height:26px;border-radius:50%;background:var(--creamsicle);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none">${i+1}</span>${esc(t)}</div>`;
+  const body = p.real ? `
+   ${p.about ? `<div>${esc(p.about)}</div>` : p.kind ? `<div>${esc(p.kind)}.</div>` : ''}
+   ${p.says && p.says.length ? `<div class="sec" style="gap:8px"><div class="bold">what people say</div>${p.says.map(q => `<div style="padding:10px 12px;border-radius:14px;background:var(--feather)"><div>"${esc(q.text)}"</div><div class="small" style="margin-top:4px">${q.uri?`<a href="${esc(q.uri)}" target="_blank" rel="noopener" style="color:inherit">${esc(q.by)}</a>`:esc(q.by)} on Google</div></div>`).join('')}</div>` : ''}
+   <div class="small">${p.reviews} reviews · ${esc(p.hours)}${p.soon?' · closes soon':''}</div>
+   ${p.weekHours && p.weekHours.length ? `<details class="small"><summary>all hours</summary>${p.weekHours.map(h => `<div>${esc(h)}</div>`).join('')}</details>` : ''}
+   ${p.diet.length?`<div class="small">has vegetarian options</div>`:''}
+   <div class="small" style="font-size:11px">info from Google Maps</div>
+   ${p.maps ? `<a class="btn out" href="${esc(p.maps)}" target="_blank" rel="noopener">view on Google Maps</a>` : ''}` : `
+   <div>${esc(p.about || '')}</div>
+   ${p.popular && p.popular.length ? `<div class="sec" style="gap:8px"><div class="bold">what's popular</div>${p.popular.map(pill).join('')}</div>` : ''}
    <div class="small">${p.reviews} reviews · ${esc(p.hours)}${p.soon?' · closes soon':''}</div>
    ${p.diet.length?`<div class="small">has ${p.diet.slice().sort().join(' · ')} options</div>`:''}
-   <div class="small" style="font-size:11px">sample data. real menus and reviews come from Google Maps later.</div>
-   <button class="btn out" data-a="gmaps:${p.id}">view on Google Maps</button></div></div></div>`;
+   <div class="small" style="font-size:11px">sample spot. real ones show up once Google is connected.</div>`;
+  return `<div class="dim" data-a="closeSheet"></div><div class="sheet cream" style="max-height:82%"><div class="grab"></div>
+   <div class="scroll"><div class="pad" style="display:flex;flex-direction:column;gap:14px;padding-top:20px;padding-bottom:24px">${top}${body}</div></div></div>`;
 };
 SH.backups = () => {
   const s = A.s, r = s.reveal;
@@ -606,6 +649,12 @@ function makeDeck(st, exclude=new Set()) {
   return shuffle(list).slice(0, st.deckSize);
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// real spots from Google when it's set up, sample spots otherwise
+async function dealDeck(st, exclude) {
+  const real = await findReal(st, exclude);
+  return real ? real : makeDeck(st, exclude);
+}
+const lookup = S => id => S.places[id] || placeById(id);
 const linkFor = code => { const u = new URL(location.href); u.search = '?p=' + code; u.hash = ''; return u.toString(); };
 const meF = () => ({id:'me', first:'you', user:A.user ? A.user.user : 'you'});
 const nameOf = id => id === MY_ID ? 'you' : (A.s?.S?.parts.find(p=>p.id===id)?.first || friend(id).first);
@@ -623,12 +672,13 @@ async function newSession(st, preselect=[]) {
   if (!st.speed) A.lastPrice = st.maxPrice;
   const s = blankSession(st, true);
   A.s = s; A.screen = 'loading'; A.menu = false; render();
-  const deck = makeDeck(st);
-  await sleep(700);
+  let deck;
+  try { [deck] = await Promise.all([dealDeck(st, new Set()), sleep(600)]); }
+  catch (e) { if (A.s === s) { s.failMsg = e.message; A.screen = 'failed'; render(); } return; }
   if (A.s !== s) return;
   if (!deck.length) { s.failMsg = 'slim pickings out here.'; A.screen = 'failed'; render(); return; }
-  deck.forEach(p => s.seen.add(p.id));
-  const row = {id:newCode(), host:MY_ID, settings:{st, deck:deck.map(p=>p.id), deckId:newCode(6)}};
+  deck.forEach(p => { s.seen.add(p.id); remember(p); });
+  const row = {id:newCode(), host:MY_ID, settings:{st, deck:deck.map(p=>p.id), deckId:newCode(6), places:deck.filter(p=>p.real)}};
   try { await transport.createPick(row); }
   catch (e) { console.error(e); if (A.s === s) failPick("couldn't reach GoosePick. check your internet and try again."); return; }
   if (A.s !== s) return;
@@ -683,7 +733,7 @@ function sync(events, err) {
   S.parts.forEach(p => { if (p.id !== MY_ID && !FRIENDS.some(f=>f.id===p.id)) A.people[p.id] = {id:p.id, first:p.first, user:p.user}; });
   s.st = S.st; s.endsAt = S.endsAt;
   if (s.deckId !== S.deckId) { s.deckId = S.deckId; s.photo = 0; s.closeSent = false; }
-  s.deck = S.deck.map(id => PLACES.find(p => p.id === id)).filter(Boolean);
+  s.deck = S.deck.map(lookup(S)).filter(Boolean); s.deck.forEach(remember);
   s.deck.forEach(p => s.seen.add(p.id));
   const started = S.phase !== 'lobby';
   s.parts = S.parts.map(p => ({id:p.id, f:p.id===MY_ID ? meF() : {id:p.id, first:p.first, user:p.user}, me:p.id===MY_ID, bot:p.bot,
@@ -708,7 +758,7 @@ function sync(events, err) {
 
 // returns the screen to show, or null if a reveal is already playing
 function results(S) {
-  const s = A.s, R = rank(S, PLACES);
+  const s = A.s, R = rank(S, lookup(S));
   const withNames = r => ({...r, likers:r.likerIds.map(nameOf).sort()});
   if (!R.ranked.length) return 'noMatch';
   if (R.tied.length > 1) {
@@ -779,7 +829,7 @@ function runBots(S) {
     later(() => {
       const S2 = A.s === s && s.S; if (!S2 || !conn || S2.deckId !== S.deckId || S2.phase !== 'swiping') return;
       if (Object.keys(S2.votes[p.id] || {}).length !== n) return;
-      const place = PLACES.find(x => x.id === S2.deck[n]);
+      const place = lookup(S2)(S2.deck[n]); if (!place) return;
       const likes = (TASTES[p.id] || []).includes(place.cuisine) ? .8 : s.favs?.has(place.id) ? .75 : .22;
       conn.post(p.id, 'vote', {place:place.id, vote:Math.random() < likes ? 'goose' : 'duck', deckId:S2.deckId});
     }, slow ? rnd(2200, 4200) : n === 0 ? rnd(500, 1500) : rnd(350, 1400));
@@ -816,14 +866,19 @@ function undo() {
   const s = A.s, last = s.undo[s.undo.length - 1]; if (!last || !conn) return;
   conn.post(MY_ID, 'unvote', {place:last, deckId:s.deckId});
 }
-function reloadDeck(widen) {
-  const s = A.s; if (!conn) return;
+async function reloadDeck(widen) {
+  const s = A.s; if (!conn || s.dealing) return;
   const st = {...s.st};
-  if (widen) { st.distance = 'anywhere'; st.maxPrice = 4; st.cuisines = []; }
-  let d = makeDeck(st, s.seen); if (!d.length) d = makeDeck(st);
+  if (widen) { st.distance = 'anywhere'; st.maxPrice = 4; st.cuisines = []; st.dietary = []; }
+  s.dealing = true; toast('dealing a new deck...');
+  let d = [];
+  try { d = await dealDeck(st, s.seen); if (!d.length) d = await dealDeck(st, new Set()); }
+  catch (e) { toast(e.message); }
+  s.dealing = false;
+  if (A.s !== s || !conn) return;
   if (!d.length) { toast('no more spots to deal'); return; }
   s.favs = new Set(shuffle(d).slice(0,2).map(p=>p.id));
-  conn.post(MY_ID, 'redeal', {from:s.deckId, deck:d.map(p=>p.id), deckId:newCode(6), st, endsAt:Date.now() + st.minutes*60000});
+  conn.post(MY_ID, 'redeal', {from:s.deckId, deck:d.map(p=>p.id), places:d.filter(p=>p.real), deckId:newCode(6), st, endsAt:Date.now() + st.minutes*60000});
 }
 async function shareLink() {
   const s = A.s; if (!s || !s.link) return;
@@ -853,9 +908,11 @@ function render() {
   if (A.screen === 'auth') {
     const au = A.auth, btn = sel => $(sel);
     const bind = (id, key, fix, check) => { const el = $('#'+id); if (!el) return; el.addEventListener('input', e => { if (fix) e.target.value = fix(e.target.value); au[key] = e.target.value; check(); }); };
-    const pc = () => { btn('[data-a=finishSignup]').disabled = !(au.name.trim() && /^[a-z0-9._]{3,20}$/.test(au.user) && au.age); const av = $('.av'); if (av) av.firstChild.textContent = (au.name.trim()||'?')[0].toUpperCase(); };
+    bind('contact','contact',null,() => { btn('[data-a=sendCode]').disabled = !contactOk(au) || au.busy; });
+    bind('code','code',v=>v.replace(/\D/g,'').slice(0,6),() => { btn('[data-a=verify]').disabled = au.code.length !== 6 || au.busy; if (au.code.length === 6 && !au.busy) btn('[data-a=verify]').click(); });
+    const pc = () => { btn('[data-a=finishSignup]').disabled = !(au.name.trim() && /^[a-z0-9._]{3,20}$/.test(au.user) && au.age) || au.busy; const av = $('.av'); if (av) av.firstChild.textContent = (au.name.trim()||'?')[0].toUpperCase(); };
     bind('pname','name',null,pc); bind('puser','user',v=>v.toLowerCase().replace(/[^a-z0-9._]/g,''),pc);
-    const first = $('#pname'); if (first && matchMedia('(pointer:fine)').matches) first.focus();
+    const first = $('#contact,#code,#pname'); if (first && matchMedia('(pointer:fine)').matches) first.focus();
   }
   if (A.sheet === 'snap') {
     const d = A.draftSnap;
@@ -876,6 +933,8 @@ function render() {
   }
 }
 setInterval(() => {
+  const w = A.screen === 'auth' && A.auth.step === 'code' && $('[data-wait]');
+  if (w) { const left = Math.max(0, 60 - Math.floor((Date.now() - A.auth.sentAt)/1000)); w.disabled = left > 0; w.innerHTML = left ? `new code in ${left}s` : '<b style="color:var(--deep)">send a new code</b>'; }
   if (!A.s || !A.s.endsAt) return;
   document.querySelectorAll('[data-cd]').forEach(el => { el.textContent = fmtCd(A.s); el.classList.toggle('low', A.s.endsAt - Date.now() < 60000); });
   // time's up: whoever notices first tells everyone, so all phones close the same votes
@@ -941,18 +1000,27 @@ document.addEventListener('click', e => {
     case 'snapWith': { const w = A.draftSnap.with, i = w.indexOf(x); i < 0 ? w.push(x) : w.splice(i,1); keepScroll(); break; }
     case 'saveSnap': { const d = A.draftSnap, [yy,mm,dd] = d.date.split('-').map(Number), now = new Date();
       const at = new Date(yy, mm-1, dd, now.getHours(), now.getMinutes());
-      const place = PLACES.find(p => p.name.toLowerCase() === d.place.trim().toLowerCase());
+      const place = [...KNOWN.values()].find(p => p.name.toLowerCase() === d.place.trim().toLowerCase());
       A.snaps.push({id:'m'+Date.now(), at, by:'me', what:d.what.trim(), place:d.place.trim(), with:d.with.slice(), photo:d.photo, emoji:place?EMOJI[place.cuisine]:'🍽️', hue:place?place.photos[0]:.07});
       A.cal = {y:at.getFullYear(), m:at.getMonth(), view:'me', sel:null}; A.sheet = null; A.screen = 'calendar'; render(); saveSnaps(); toast('added to ' + shortDate(at)); break; }
     case 'theme': setTheme(!isDark()); break;
-    case 'auth': A.auth = {mode:'signup', step:'profile', age:false, name:'', user:''}; A.screen = 'auth'; render(); break;
-    case 'by': A.auth.by = x; A.auth.contact = ''; render(); break;
+    case 'auth': A.auth = {mode:x, step:acct.accounts ? 'contact' : 'profile', by:acct.phoneOn ? 'phone' : 'email', contact:'', code:'', age:false, name:'', user:'', err:null, busy:false}; A.screen = 'auth'; render(); break;
+    case 'sendCode': case 'resend': sendCode(); break;
+    case 'verify': verifyCode(); break;
+    case 'editProfile': A.auth = {mode:'edit', step:'profile', age:true, name:A.user.first, user:A.user.user, err:null, busy:false}; A.sheet = null; A.screen = 'auth'; render(); break;
+    case 'deleteAccount': if (!A.delArm) { A.delArm = true; keepScrollSheet(); later(() => { A.delArm = false; if (A.sheet === 'profile') keepScrollSheet(); }, 4000); break; }
+      A.delArm = false; acct.deleteAccount().then(() => { forgetMe(); toast('your account is deleted'); }).catch(e => toast(e.message)); break;
+    case 'by': A.auth.by = x; A.auth.contact = ''; A.auth.err = null; render(); break;
     case 'age': A.auth.age = !A.auth.age; render(); break;
-    case 'authBack': A.screen = 'welcome'; render(); break;
-    case 'sendCode': A.auth.step = 'code'; A.auth.code = ''; render(); break;
-    case 'finishSignup': A.user = {id:MY_ID, first:A.auth.name.trim(), user:A.auth.user}; save(); toast('welcome to GoosePick, ' + A.user.first); afterSignIn(); break;
+    case 'authBack': { const au = A.auth; au.err = null;
+      if (au.mode === 'edit') { A.screen = 'home'; }
+      else if (au.step === 'code') au.step = 'contact';
+      else if (au.step === 'profile' && acct.accounts) { acct.signOut(); MY_ID = null; A.screen = 'welcome'; }
+      else A.screen = 'welcome';
+      render(); break; }
+    case 'finishSignup': finishProfile(); break;
     case 'profile': A.sheet = 'profile'; render(); break;
-    case 'logout': endPick(false); A.cal = null; try { localStorage.removeItem('gp-state'); } catch (e) {} A.user = null; A.sheet = null; clearTimers(); A.s = null; A.screen = 'welcome'; render(); break;
+    case 'logout': if (acct.accounts) acct.signOut(); forgetMe(); break;
     case 'openStart': A.draft = defaults(); A.sheet = 'start'; render(); break;
     case 'closeSheet': A.sheet = null; A.detail = null; render(); break;
     case 'speed': newSession({...defaults(), minutes:5, deckSize:10, speed:true}); break;
@@ -987,8 +1055,8 @@ document.addEventListener('click', e => {
     case 'newDeck': reloadDeck(false); break;
     case 'widen': reloadDeck(true); break;
     case 'backups': A.sheet = 'backups'; render(); break;
-    case 'maps': case 'gmaps': toast(PLACES.find(p=>p.id===x).name + " is a sample spot, so maps come with real places"); break;
-    case 'call': toast(PLACES.find(p=>p.id===x).name + " is a sample spot, so there's no number yet"); break;
+    case 'maps': case 'gmaps': { const pl = placeById(x); if (pl && pl.maps) window.open(pl.maps, '_blank', 'noopener'); else toast((pl ? pl.name : 'this') + " is a sample spot, so there's no map"); break; }
+    case 'call': { const pl = placeById(x); if (pl && pl.phone) location.href = 'tel:' + pl.phone.replace(/[^\d+]/g, ''); else toast(pl && pl.real ? 'no phone number listed' : (pl ? pl.name : 'this') + " is a sample spot, so there's no number"); break; }
     case 'shareStory': toast('sharing to stories is coming soon'); A.sheet = null; render(); break;
     case 'saveStory': toast('saving the card is coming soon'); break;
     case 'wrapped': A.wrap = 0; A.screen = 'wrapped'; render(); earn('wrapped'); break;
@@ -1016,6 +1084,48 @@ document.addEventListener('keydown', e => {
   } else if (e.key === 'Escape' && A.sheet) { A.sheet = null; render(); }
 });
 
+/* ---------- accounts ---------- */
+async function sendCode() {
+  const au = A.auth; if (au.busy) return;
+  au.busy = true; au.err = null; render();
+  try { await acct.sendCode(au.by, au.contact); au.step = 'code'; au.code = ''; au.sentAt = Date.now(); }
+  catch (e) { au.err = e.message; }
+  au.busy = false; if (A.auth === au) render();
+}
+async function verifyCode() {
+  const au = A.auth; if (au.busy) return;
+  au.busy = true; au.err = null; render();
+  try {
+    const ses = await acct.verifyCode(au.by, au.contact, au.code);
+    MY_ID = ses.user.id;
+    const prof = await acct.loadProfile(MY_ID);
+    au.busy = false;
+    if (prof) { A.user = prof; save(); toast('welcome back, ' + prof.first); afterSignIn(); return; }
+    au.step = 'profile'; au.age = false;
+  } catch (e) { au.err = e.message; au.code = ''; }
+  au.busy = false; if (A.auth === au) render();
+}
+async function finishProfile() {
+  const au = A.auth, first = au.name.trim(), user = au.user;
+  if (!acct.accounts) { A.user = {id:MY_ID, first, user}; save(); toast('welcome to GoosePick, ' + first); afterSignIn(); return; }
+  if (au.busy) return;
+  au.busy = true; au.err = null; render();
+  try {
+    if (!(await acct.usernameFree(user, MY_ID))) throw new Error('that username is taken. try another.');
+    A.user = await acct.saveProfile(MY_ID, first, user); save();
+    au.busy = false;
+    if (au.mode === 'edit') { toast('saved'); A.screen = 'home'; render(); return; }
+    toast('welcome to GoosePick, ' + first); afterSignIn(); return;
+  } catch (e) { au.err = e.message; }
+  au.busy = false; if (A.auth === au) render();
+}
+function forgetMe() {
+  endPick(false); A.cal = null; A.user = null; A.sheet = null; A.s = null;
+  if (acct.accounts) MY_ID = null;
+  try { localStorage.removeItem('gp-state'); } catch (e) {}
+  A.screen = 'welcome'; render();
+}
+
 /* ---------- theme ---------- */
 function setTheme(dark) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -1030,7 +1140,9 @@ paintThemeColor();
 /* ---------- saving on this phone ---------- */
 function save() {
   const keep = {user:A.user, groups:A.groups, top:A.top, earned:[...A.earned], outfit:A.outfit, pending:A.pending, lastPrice:A.lastPrice, people:A.people,
-    history:A.history.slice(0, 30).map(h => ({winner:h.winner.id, people:h.people, date:+h.date})), installSeen:A.installSeen};
+    history:A.history.slice(0, 30).map(h => ({winner:h.winner.id, people:h.people, date:+h.date})), installSeen:A.installSeen,
+    // real spots we still need (history, top list), without photo names since Google says those expire
+    places:[...KNOWN.values()].filter(p => p.real && (A.history.some(h => h.winner.id === p.id) || A.top.includes(p.name) || A.pending?.place === p.name)).slice(0, 80).map(p => ({...p, photoRefs:[], photoBy:[]}))};
   try { localStorage.setItem('gp-state', JSON.stringify(keep)); } catch (e) {}
 }
 function saveSnaps() {
@@ -1044,7 +1156,8 @@ function load() {
       Object.assign(A, {user:k.user, groups:k.groups || A.groups, top:k.top || A.top, outfit:k.outfit || 'none', pending:k.pending ?? A.pending,
         lastPrice:k.lastPrice || 2, people:k.people || {}, installSeen:!!k.installSeen});
       if (k.earned) A.earned = new Set(k.earned);
-      A.history = (k.history || []).map(h => ({winner:PLACES.find(p => p.id === h.winner), people:h.people, date:new Date(h.date)})).filter(h => h.winner);
+      (k.places || []).forEach(remember);
+      A.history = (k.history || []).map(h => ({winner:placeById(h.winner), people:h.people, date:new Date(h.date)})).filter(h => h.winner);
     }
   } catch (e) {}
   A.snaps = seedSnaps();
@@ -1062,7 +1175,22 @@ function afterSignIn() {
   else if (active) joinPick(active, true);
   else { A.screen = 'home'; render(); }
 }
-if (A.user) afterSignIn(); else { A.screen = 'welcome'; render(); }
+if (!acct.accounts) { if (A.user) afterSignIn(); else { A.screen = 'welcome'; render(); } }
+else {
+  A.screen = 'splash'; render();
+  (async () => {
+    let ses = null;
+    try { ses = await acct.session(); } catch (e) {}
+    if (!ses) { A.user = null; A.screen = 'welcome'; render(); return; }
+    MY_ID = ses.user.id;
+    let prof = null;
+    try { prof = await acct.loadProfile(MY_ID); }
+    catch (e) { if (A.user && A.user.id === MY_ID) prof = A.user; } // offline: use what this phone remembers
+    if (prof) { A.user = prof; save(); afterSignIn(); return; }
+    A.user = null; A.auth = {mode:'signup', step:'profile', by:'email', contact:'', code:'', age:false, name:'', user:'', err:null, busy:false};
+    A.screen = 'auth'; render();
+  })();
+}
 window.addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && save());
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});

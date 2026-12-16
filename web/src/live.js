@@ -15,7 +15,7 @@ const SB_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const online = !!(SB_URL && SB_KEY);
 
 let sb = null;
-const db = () => (sb ||= createClient(SB_URL, SB_KEY, { auth: { persistSession: false } }));
+export const db = () => (sb ||= createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'gp-auth' } }));
 
 const ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
 export const newCode = (n = 8) => {
@@ -126,6 +126,7 @@ export function connect(id, onChange) {
 export function derive(pick, events) {
   const S = {
     host: pick.host, st: pick.settings.st, deck: pick.settings.deck, deckId: pick.settings.deckId,
+    places: Object.fromEntries((pick.settings.places || []).map(p => [p.id, p])),
     phase: 'lobby', parts: [], endsAt: null, votes: {}, closed: false, tie: null, rematch: {},
     cancelled: false, nudgedAt: 0, round: 0,
   };
@@ -172,7 +173,7 @@ export function derive(pick, events) {
         break;
       case 'redeal':
         if (d.from === S.deckId && active(a) && Array.isArray(d.deck) && d.deck.length) {
-          S.deck = d.deck; S.deckId = d.deckId; S.st = d.st || S.st; S.votes = {}; S.closed = false;
+          S.deck = d.deck; S.deckId = d.deckId; (d.places || []).forEach(p => { S.places[p.id] = p; }); S.st = d.st || S.st; S.votes = {}; S.closed = false;
           S.tie = null; S.rematch = {}; S.endsAt = d.endsAt; S.round++;
         }
         break;
@@ -185,9 +186,9 @@ export function derive(pick, events) {
 }
 
 // Same answer on every phone: most yes votes, then higher rating, then name.
-export function rank(S, places) {
+export function rank(S, lookup) {
   const voters = S.active.filter(p => Object.keys(S.votes[p.id] || {}).length);
-  const ranked = S.deck.map(id => places.find(p => p.id === id)).filter(Boolean).map(pl => {
+  const ranked = S.deck.map(lookup).filter(Boolean).map(pl => {
     const likers = voters.filter(v => S.votes[v.id][pl.id] === 'goose');
     return { p: pl, yes: likers.length, likerIds: likers.map(v => v.id) };
   }).filter(r => r.yes > 0).sort((a, b) => b.yes - a.yes || b.p.rating - a.p.rating || a.p.name.localeCompare(b.p.name));
