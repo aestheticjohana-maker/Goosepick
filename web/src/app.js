@@ -2,6 +2,8 @@ import { GOOSE } from './goose.js';
 import { online, transport, connect, derive, rank, newCode } from './live.js';
 import * as acct from './account.js';
 import { findReal, photoSrc } from './realplaces.js';
+import { openNow } from './hours.js';
+import { rude } from './badwords.js';
 
 {
 const $ = s => document.querySelector(s);
@@ -51,7 +53,8 @@ const PLACES = RAW.map(([name,cuisine,price,rating,miles,hours,soon,diet]) => {
 });
 const ABOUT = {"Tacos El Gordito": ["Street tacos on fresh corn tortillas, griddled to order. Late-night counter with a salsa bar.", ["al pastor tacos", "birria quesadilla with consommé", "elote cup"]], "Noodle Bar 88": ["Hand-pulled noodles in rich broths, plus small plates to share.", ["spicy beef noodle soup", "dan dan noodles", "cucumber salad"]], "Slice Society": ["New York style pizza by the slice or the whole pie. Quick, cheap, big slices.", ["pepperoni slice", "hot honey square", "garlic knots"]], "Sundae Service": ["Small-batch ice cream and soft serve with lots of toppings.", ["matcha soft serve", "brown butter sundae", "affogato"]], "Big Bun Burgers": ["Smash burgers, crinkle fries and thick shakes.", ["double smash burger", "animal-style fries", "cookie shake"]], "Curry Up": ["North Indian curries, fresh naan and rice bowls. Lots of vegan options.", ["butter chicken", "chana masala", "garlic naan"]], "Pita Pit Stop": ["Pitas, bowls and plates with house-made hummus and sauces.", ["chicken shawarma pita", "falafel bowl", "loaded fries with garlic sauce"]], "Mama Rosa's": ["Sit-down Italian with fresh pasta and wood-fired dishes. Good for birthdays.", ["vodka rigatoni", "chicken parm", "tiramisu"]], "Short Stack Diner": ["Classic diner breakfast all day, open 24 hours.", ["buttermilk pancakes", "chicken and waffles", "breakfast burrito"]], "Seoul Bowl": ["Korean rice bowls, fried chicken and stews.", ["bibimbap", "Korean fried chicken", "kimchi jjigae"]], "Burrito Barn": ["Big burritos and bowls built your way, cheap and filling.", ["carne asada burrito", "veggie bowl", "chips and guac"]], "Crust Fund": ["Sourdough pizza with creative toppings and gluten-free crust.", ["margherita", "mushroom truffle pie", "burrata salad"]], "The Melt Down": ["Grilled cheese sandwiches and tomato soup, done many ways.", ["classic grilled cheese and tomato soup", "mac and cheese melt", "pesto melt"]], "Pho Real": ["Vietnamese pho, banh mi and fresh rolls.", ["rare beef pho", "lemongrass chicken banh mi", "spring rolls"]], "Halal Cart Co.": ["Halal cart classics over rice with white and red sauce. Open till 3am.", ["chicken over rice", "lamb gyro", "falafel platter"]], "Dough Bros Donuts": ["Fresh yeast and cake donuts, plus coffee.", ["glazed raised donut", "maple bacon bar", "cold brew"]], "Wing Theory": ["Wings in a dozen sauces, from mild to very hot.", ["lemon pepper wings", "honey chipotle wings", "waffle fries"]], "Tandoori Nights": ["Tandoor-cooked dishes and curries, family style.", ["tandoori chicken", "lamb rogan josh", "mango lassi"]], "Green Fork": ["Salads, grain bowls and wraps with mostly plant-based options.", ["harvest bowl", "crispy tofu wrap", "lemon tahini salad"]], "Sushi Go Round": ["Conveyor-belt sushi and hand rolls. Plates priced by color.", ["salmon nigiri", "spicy tuna hand roll", "miso soup"]], "Waffle Wagon": ["Liège waffles, sweet or savory, from a counter that closes mid-afternoon.", ["strawberry nutella waffle", "fried chicken waffle", "biscoff waffle"]], "Nonna's Kitchen": ["Homestyle Italian, big portions to share.", ["lasagna", "chicken marsala", "cannoli"]], "Quesadilla Queen": ["Quesadillas of every kind, plus aguas frescas.", ["birria quesadilla", "mushroom and poblano quesadilla", "horchata"]], "Boba & Bao": ["Bubble tea and steamed bao buns.", ["brown sugar boba milk", "pork belly bao", "taro slush"]], "The Gilded Fig": ["Dressy Mediterranean small plates and wood-grilled mains.", ["whipped feta with honey", "grilled branzino", "lamb kofta"]], "Fry Day": ["Fries and loaded fry baskets with lots of dips.", ["truffle fries", "loaded cheese fries", "sweet potato fries"]]};
 PLACES.forEach(p => { const a = ABOUT[p.name]; p.about = a[0]; p.popular = a[1]; });
-const info = p => [p.rating ? p.rating.toFixed(1)+' ★' : p.src === 'osm' ? '' : 'new', p.kind && p.real ? p.kind.toLowerCase() : p.cuisine, p.price ? '$'.repeat(p.price) : '', p.miles == null ? '' : p.miles<.2?'right here':p.miles.toFixed(1)+' mi'].filter(Boolean).join(' · ');
+const openTag = p => { if (p.src !== 'osm' || A.s?.st?.later) return ''; const o = p.hours === 'open 24 hours' ? true : openNow(p.weekHours); return o === true ? 'open now' : o === false ? 'closed now' : ''; };
+const info = p => [p.rating ? p.rating.toFixed(1)+' ★' : p.src === 'osm' ? openTag(p) : 'new', p.kind && p.real ? p.kind.toLowerCase() : p.cuisine, p.price ? '$'.repeat(p.price) : '', p.miles == null ? '' : p.miles<.2?'right here':p.miles.toFixed(1)+' mi'].filter(Boolean).join(' · ');
 // every place this phone knows: the sample ones plus real ones from picks
 const KNOWN = new Map(PLACES.map(p => [p.id, p]));
 const remember = p => { if (p && p.id) KNOWN.set(p.id, p); return p; };
@@ -75,8 +78,10 @@ const friend = id => id === 'me' ? ME : FRIENDS.find(f => f.id === id) || A.peop
 let MY_ID = online ? null : (() => { try { let v = localStorage.getItem('gp-id'); if (!v) { v = 'u-' + newCode(12); localStorage.setItem('gp-id', v); } return v; } catch (e) { return 'u-' + newCode(12); } })();
 
 /* ---------- app state ---------- */
-const A = {people:{}, installSeen:false, installEvt:null, cal:null, snaps:[], screen:'welcome', user:null, auth:null, history:[], groups:[{id:'g-roomies',name:'roommates',members:['f-maya','f-priya','f-ava'],streak:4},{id:'g-lunch',name:'lunch crew',members:['f-jake','f-leo','f-sam','f-noah'],streak:2}],
-  outfit:'none', earned:new Set(['first','streak','snap']), top:['Seoul Bowl','Boba & Bao','Slice Society','Crust Fund','Halal Cart Co.'], pending:{place:'Pho Real', who:'roommates'}, rank:null, wrap:0, cheered:false,
+// sample friends, groups and history only in the no-accounts demo; real users start fresh
+const DEMO = !acct.accounts;
+const A = {people:{}, installSeen:false, installEvt:null, cal:null, snaps:[], screen:'welcome', user:null, auth:null, history:[], groups:!DEMO?[]:[{id:'g-roomies',name:'roommates',members:['f-maya','f-priya','f-ava'],streak:4},{id:'g-lunch',name:'lunch crew',members:['f-jake','f-leo','f-sam','f-noah'],streak:2}],
+  outfit:'none', earned:new Set(DEMO?['first','streak','snap']:[]), top:DEMO?['Seoul Bowl','Boba & Bao','Slice Society','Crust Fund','Halal Cart Co.']:[], pending:DEMO?{place:'Pho Real', who:'roommates'}:null, rank:null, wrap:0, cheered:false,
   lastPrice:2, s:null, sheet:null, forceTie:false, menu:false};
 let timers = [];
 const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
@@ -184,16 +189,17 @@ V.auth = () => {
   let body;
   if (au.step === 'contact') {
     body = `<h1 class="big">${su?'make an account':'welcome back'}</h1>
-      <div class="small" style="font-size:15px">we'll ${au.by==='phone'?'text':'email'} you a 6-digit code. no passwords.</div>
+      <div class="small" style="font-size:15px">${au.by==='phone'?"we'll text you a 6-digit code.":"we'll email you a sign-in link."} no passwords.${su?' or skip email: your account then lives on this phone only.':''}</div>
       ${acct.phoneOn?`<div class="chips">${chip('phone',au.by==='phone','by:phone')}${chip('email',au.by==='email','by:email')}</div>`:''}
       <input class="field" id="contact" ${au.by==='phone'?'type="tel" inputmode="tel" autocomplete="tel" placeholder="(555) 555-0123"':'type="email" inputmode="email" autocomplete="email" placeholder="you@school.edu"'} value="${esc(au.contact)}" autocapitalize="none">
       ${err}<div style="flex:1"></div>
-      <button class="btn beak" data-a="sendCode" ${contactOk(au)&&!au.busy?'':'disabled'}>${au.busy?'sending...':'send code'}</button>
+      <button class="btn beak" data-a="sendCode" ${contactOk(au)&&!au.busy?'':'disabled'}>${au.busy?'sending...':`send ${au.by==='email'?'email':'code'}`}</button>
+      ${su?`<button class="btn out" data-a="quickStart" ${au.busy?'disabled':''}>no email? just pick a username</button>`:''}
       <button class="small" data-a="auth:${su?'login':'signup'}" style="padding:6px">${su?'already have an account? <b style="color:var(--deep)">log in</b>':'new here? <b style="color:var(--deep)">sign up</b>'}</button>`;
   } else if (au.step === 'code') {
     const wait = Math.max(0, 60 - Math.floor((Date.now() - au.sentAt)/1000));
-    body = `<h1 class="big">enter the code</h1>
-      <div class="small" style="font-size:15px">we sent 6 digits to ${esc(au.contact)}.${au.by==='email'?' check spam too.':''}</div>
+    body = `<h1 class="big">${au.by==='email'?'check your email':'enter the code'}</h1>
+      <div class="small" style="font-size:15px">${au.by==='email'?`we emailed ${esc(au.contact)}. tap the sign-in link in it, or type the code if there is one. check spam too.`:`we sent 6 digits to ${esc(au.contact)}.`}</div>
       <input class="field code" id="code" inputmode="numeric" maxlength="6" placeholder="······" value="${esc(au.code)}" autocomplete="one-time-code">
       ${err}
       <button class="small" data-a="resend" ${wait?'disabled':''} style="padding:6px;align-self:flex-start" data-wait>${wait?`new code in ${wait}s`:'<b style="color:var(--deep)">send a new code</b>'}</button>
@@ -322,19 +328,21 @@ V.home = () => {
       ${meal?`<div class="small">${meal} time?</div>`:''}
       <h1 class="big">where are we eating?</h1>
       <div style="display:flex;gap:12px"><button class="btn beak" data-a="openStart">start a pick</button><button class="btn out" style="width:130px;flex:none" data-a="speed">speed pick</button></div>
+      <button class="small" data-a="codeOpen" style="align-self:flex-start;padding:2px 0;font-size:14px">got a code from a friend? <b style="color:var(--deep)">join with a code</b></button>
     </div></div>
     ${!standalone() && !A.installSeen?`<div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--mist);border:1.5px solid var(--hl)"><img src="/icons/icon-192.png" alt="" style="width:40px;height:40px;border-radius:10px"><button data-a="install" style="flex:1;text-align:left"><span class="bold" style="display:block">put GoosePick on your home screen</span><span class="small">opens like a real app. takes 5 seconds.</span></button><button data-a="installHide" aria-label="hide" style="padding:6px;color:var(--gray)">✕</button></div>`:''}
-    <button class="wrapc" data-a="wrapped"><span style="font-size:30px">🎁</span><span style="flex:1"><span class="bold" style="display:block">your 2026 GoosePick wrapped</span><span style="font-size:13px;opacity:.75">top spots, top cuisine, your eating buddy</span></span><span style="font-size:20px">›</span></button>
+    ${DEMO || A.history.length >= 3 ? `<button class="wrapc" data-a="wrapped"><span style="font-size:30px">🎁</span><span style="flex:1"><span class="bold" style="display:block">your 2026 GoosePick wrapped</span><span style="font-size:13px;opacity:.75">top spots, top cuisine, your eating buddy</span></span><span style="font-size:20px">›</span></button>` : ''}
     ${A.pending?`<div class="card" style="padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--mist);border:1.5px solid var(--hl)"><div style="display:flex;align-items:center;gap:12px">${thumb(P_(A.pending.place),44,10)}<div style="flex:1"><div class="bold">did you go to ${esc(A.pending.place)}?</div><div class="small">picked with ${esc(A.pending.who)}</div></div></div><div class="yn"><button class="btn beak" data-a="went:yes">yes, we went</button><button class="btn out" data-a="went:no">not yet</button></div></div>`:''}
     <div class="sec" style="gap:12px"><div class="bold" style="font-size:17px">your groups</div>
+      ${A.groups.length ? '' : `<div style="padding:16px;border-radius:16px;border:1.5px dashed var(--hl);color:var(--gray)">no groups yet. start a pick with friends, then save them as a group at the end.</div>`}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       ${A.groups.map((g,i)=>{const ms=g.members.map(friend);return `<button class="gcard" style="background:var(${i%2?'--creamsicle':'--skyp'})" data-a="group:${g.id}" aria-label="start a pick with ${esc(g.name)}">${stack(ms,40)}<div style="flex:1"></div><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%"><span class="bold" style="font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(g.name)}</span>${g.streak?`<span class="streak" aria-label="${g.streak} week streak">🔥 ${g.streak}</span>`:''}</div><div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%">${esc(ms.map(f=>f.first).join(', '))}</div></button>`}).join('')}
       </div>
       <button class="newg" data-a="openStart">+ new group</button>
     </div>
-    <div class="sec" style="gap:4px"><div class="bold" style="font-size:17px">friends lately</div>
+    ${DEMO?`<div class="sec" style="gap:4px"><div class="bold" style="font-size:17px">friends lately</div>
       ${FEED.map(f=>`<div class="feed">${avatar(friend(f.who),36)}<div style="flex:1;font-size:15px">${esc(f.text)}</div><span class="small">${f.when}</span></div>`).join('')}
-    </div>
+    </div>`:''}
     <div class="sec" style="gap:12px"><div class="bold" style="font-size:17px">recent picks</div>
       ${A.history.length?`<div class="card" style="padding:6px 14px;background:var(--mist)">`+A.history.slice(0,3).map((h,i)=>`<button style="display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:10px 0;${i?'border-top:1px solid var(--hl)':''}" data-a="info:${h.winner.id}">${thumb(h.winner,44,10)}<div style="flex:1;min-width:0"><div>${esc(h.winner.name)}</div><div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(h.people.filter(p=>p.id!=='me').map(p=>p.first).join(', '))}</div></div><span class="small">${h.date.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></button>`).join('')+`</div>`
       :`<div style="padding:16px;border-radius:16px;border:1.5px dashed var(--hl);color:var(--gray)">your picks will show up here.</div>`}
@@ -344,7 +352,30 @@ V.home = () => {
 };
 
 const WRAP_BG = ['#F9E46F','#D6E499','#FFE0C3','#FDB467','#F8FCE1','#FDB467'];
+function bestStreak() {
+  const wk = d => Math.floor((+d - 4*864e5) / 6048e5); // week number
+  const weeks = [...new Set(A.history.map(h => wk(h.date)))].sort((a,b) => a-b);
+  let best = 0, run = 0, prev = null;
+  for (const w of weeks) { run = prev !== null && w === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = w; }
+  return best;
+}
+const mostOf = list => { const c = {}; list.forEach(x => c[x] = (c[x]||0) + 1); return Object.entries(c).sort((a,b) => b[1]-a[1])[0] || [null, 0]; };
+function wrapReal() {
+  const n = A.history.length, yr = new Date().getFullYear();
+  const [cui, cuiN] = mostOf(A.history.map(h => h.winner.cuisine).filter(Boolean));
+  const [topId, topN] = mostOf(A.history.map(h => h.winner.id)), top = A.history.find(h => h.winner.id === topId)?.winner;
+  const [bud, budN] = mostOf(A.history.flatMap(h => h.people.filter(p => p.id !== 'me' && p.id !== MY_ID).map(p => p.first)));
+  return [
+    `<div class="bold" style="font-size:15px;letter-spacing:2px">GOOSEPICK</div><div class="huge">${yr}<br>wrapped</div><div>${gooseImg(120)}</div><div style="font-size:15px">tap to see your year in food</div>`,
+    `<div style="font-size:17px">this year you went on</div><div class="huge">${n}</div><div class="title">picks</div><div style="font-size:15px">that's about ${n*4} minutes of swiping. worth it.</div>`,
+    cui ? `<div style="font-size:17px">your top cuisine</div><div style="font-size:96px;line-height:1">${EMOJI[cui]||'🍽️'}</div><div class="huge" style="font-size:52px">${esc(cui)}</div><div style="font-size:15px">${cuiN} pick${cuiN>1?'s':''}. the goose noticed.</div>` : null,
+    top ? `<div style="font-size:17px">your most picked spot</div>${thumb(top,110,26)}<div class="title" style="font-size:32px">${esc(top.name)}</div><div style="font-size:15px">picked ${topN} time${topN>1?'s':''}.</div>` : null,
+    bud ? `<div style="font-size:17px">your eating buddy</div><div class="huge" style="font-size:52px">${esc(bud)}</div><div style="font-size:15px">${budN} pick${budN>1?'s':''} together.</div>` : null,
+    `<div style="font-size:17px">best streak</div><div class="huge">${bestStreak()}</div><div class="title">week${bestStreak()===1?'':'s'} in a row</div><div style="font-size:15px">see you at the next pick.</div>`,
+  ].filter(Boolean);
+}
 function wrapData() {
+  if (!DEMO) return wrapReal();
   const n = 41 + A.history.length, top = A.top[0] || 'Seoul Bowl';
   return [
     `<div class="bold" style="font-size:15px;letter-spacing:2px">GOOSEPICK</div><div class="huge">2026<br>wrapped</div><div>${gooseImg(120)}</div><div style="font-size:15px">tap to see your year in food</div>`,
@@ -365,8 +396,9 @@ V.wrapped = () => {
     <div class="slide pop" style="${i===d.length-1?'z-index:3;padding-bottom:60px':''}">${d[i]}</div></div>`;
 };
 
+const SNIFF = ['sniffing out tacos...','asking the pigeons...','checking every noodle shop...','counting pizza slices...','peeking into kitchens...','waddling around the block...','reading menus very carefully...','almost there, honk...'];
 V.loading = () => `<div class="scr pad" style="padding-top:56px;padding-bottom:20px;gap:16px">
-  <div>${xBtn('close')}</div><div class="shimmer" style="flex:1;border-radius:20px"></div><div class="small" style="text-align:center">finding spots...</div></div>`;
+  <div>${xBtn('close')}</div><div class="card" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;overflow:hidden">${gooseImg(110,'','pace')}<div class="bold" id="sniff" aria-live="polite" style="font-size:17px">${SNIFF[0]}</div><div class="small">real spots can take a few seconds to find</div></div></div>`;
 
 V.failed = () => `<div class="scr pad" style="padding-top:56px;padding-bottom:24px;align-items:center;gap:20px">
   <div style="align-self:flex-start">${xBtn('close')}</div><div style="flex:1"></div>${gooseImg(96)}
@@ -374,6 +406,7 @@ V.failed = () => `<div class="scr pad" style="padding-top:56px;padding-bottom:24
 
 const shareCard = () => `<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--mist);border:1.5px solid var(--hl)">
   <div><div class="bold">send this link to your friends</div><div class="small">they open it, tap join, and swipe with you.</div></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:12px;background:var(--feather)"><span class="small">or they tap <b>join with a code</b> and type</span><span class="bold" style="font-size:22px;letter-spacing:3px;font-family:ui-monospace,Menlo,monospace" aria-label="pick code ${esc(A.s.code.split('').join(' '))}">${esc(A.s.code.toUpperCase())}</span></div>
   <button data-a="copyLink" style="text-align:left;padding:12px 14px;border-radius:12px;background:var(--feather);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" aria-label="copy link">${esc(A.s.link.replace(/^https?:\/\//,''))}</button>
   <div style="display:flex;gap:10px"><button class="btn beak" style="height:46px" data-a="shareLink">share link</button><button class="btn out" style="height:46px;width:100px;flex:none" data-a="copyLink">copy</button></div></div>`;
 V.invite = () => {
@@ -383,7 +416,9 @@ V.invite = () => {
     : `<div class="${i<joined.length?'pop':''}" data-k="c${i}${i<joined.length?joined[i].f.id:''}">${avatar(i<joined.length?joined[i].f:null,56)}</div>`).join('');
   const line = joined.length===0&&waiting===0 ? 'nobody yet. send the link!' : (joined.length>slots?`${joined.length+1} people in`:`${joined.length} joined`) + (waiting>0?` · ${waiting} on the way`:'');
   const can = joined.length > 0;
-  const botGroups = A.groups.filter(g => g.members.every(m => FRIENDS.some(f=>f.id===m)));
+  const PRACTICE = [{id:'g-practice-1',name:'practice crew',members:['f-maya','f-priya','f-ava']},{id:'g-practice-2',name:'big group',members:['f-jake','f-leo','f-sam','f-noah']}];
+  const saved = A.groups.filter(g => g.members.every(m => FRIENDS.some(f=>f.id===m)));
+  const botGroups = saved.length ? saved : PRACTICE;
   return `<div class="scr">
    <div class="pad" style="display:flex;align-items:center;justify-content:space-between;padding-top:52px">${xBtn('close')}<span class="small">${s.st.speed?`speed pick · ${s.st.minutes} min`:esc(whereLabel(s.st))}${s.st.later&&s.st.laterAt?' · '+esc(laterLabel(s.st.laterAt)):''}</span></div>
    <div class="scroll"><div class="pad" style="display:flex;flex-direction:column;gap:26px;padding-bottom:24px">
@@ -516,6 +551,24 @@ SH.install = () => {
     : `${step(1, 'open your browser menu (the ⋮ button)')}${step(2, 'tap <b>Add to Home screen</b> or <b>Install app</b>')}`}
   <button class="btn out" data-a="closeSheet">got it</button></div></div>`;
 };
+const INTRO = [
+  ['👋', 'start a pick', 'pick when and where. GoosePick finds real food spots near you.'],
+  ['🔗', 'bring your friends', 'send the link or the 6-letter code. everyone swipes on their own phone.'],
+  ['🪿', 'goose or duck', 'drag right (goose) if you\'d eat there, left (duck) if not. the spot the most people goose wins.'],
+];
+SH.intro = () => { const i = A.introStep || 0, [ic, t, d] = INTRO[i], last = i === INTRO.length - 1;
+  return `<div class="dim"></div><div class="sheet" style="height:auto"><div class="grab"></div>
+  <div class="pad" style="display:flex;flex-direction:column;gap:14px;padding-top:26px;padding-bottom:26px;align-items:center;text-align:center">
+  <div style="font-size:64px;line-height:1">${ic}</div><h2 class="title">${t}</h2><div style="font-size:16px;color:var(--gray);max-width:340px">${d}</div>
+  <div style="display:flex;gap:6px;margin:6px 0" aria-hidden="true">${INTRO.map((_,k)=>`<span style="width:8px;height:8px;border-radius:50%;background:var(${k===i?'--deep':'--hl'})"></span>`).join('')}</div>
+  <button class="btn beak" data-a="introNext">${last?"let's eat":'next'}</button>
+  ${last?'':`<button class="small" data-a="introDone" style="padding:6px">skip</button>`}</div></div>`; };
+SH.code = () => `<div class="dim" data-a="closeSheet"></div><div class="sheet" style="height:auto"><div class="grab"></div>
+  <form id="codeForm" class="pad" style="display:flex;flex-direction:column;gap:14px;padding-top:22px;padding-bottom:26px">
+  <h2 class="title">join with a code</h2><div class="small" style="font-size:15px">ask whoever started the pick for the code on their screen.</div>
+  <input class="field code" id="pickCode" maxlength="7" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-size:24px" value="${esc(A.codeIn||'')}">
+  ${A.codeErr?`<div class="small" role="alert" style="color:var(--deep);font-weight:700">${esc(A.codeErr)}</div>`:''}
+  <button class="btn beak" type="submit" ${(A.codeIn||'').length===6?'':'disabled'}>join</button></form></div>`;
 SH.start = () => {
   const st = A.draft, row = (t, body) => `<div class="sec"><div class="small">${t}</div>${body}</div>`;
   return `<div class="dim" data-a="closeSheet"></div><div class="sheet" style="height:94%"><div class="grab"></div>
@@ -538,7 +591,7 @@ SH.profile = () => {
   return `<div class="dim" data-a="closeSheet"></div><div class="sheet" style="height:90%"><div class="grab"></div>
   <div class="scroll"><div class="pad" style="display:flex;flex-direction:column;gap:22px;padding-top:20px;padding-bottom:28px">
   <div style="display:flex;align-items:center;gap:14px">${avatar(A.user,56)}<div style="flex:1"><div class="bold">${esc(A.user.first)}</div><div class="small">@${esc(A.user.user)}</div></div>${gooseImg(64)}</div>
-  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center">${[[41+A.history.length,'picks'],[A.top.length,'spots ranked'],['4 wk','best streak']].map(([v,l])=>`<div style="padding:12px 4px;border-radius:16px;background:var(--cream)"><div class="bold" style="font-size:20px">${v}</div><div class="small">${l}</div></div>`).join('')}</div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center">${[[(DEMO?41:0)+A.history.length,'picks'],[A.top.length,'spots ranked'],[DEMO?'4 wk':bestStreak()+' wk','best streak']].map(([v,l])=>`<div style="padding:12px 4px;border-radius:16px;background:var(--cream)"><div class="bold" style="font-size:20px">${v}</div><div class="small">${l}</div></div>`).join('')}</div>
   <div class="sec"><div style="display:flex;justify-content:space-between"><span class="bold">stickers</span><span class="small">${n} of ${STICKERS.length}</span></div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px">${STICKERS.map(st=>{const on=A.earned.has(st.id);return `<div class="stk ${on?'':'off'}" title="${esc(st.how)}"><i style="background:var(${st.bg})">${st.icon}</i>${esc(on?st.name:st.how)}</div>`}).join('')}</div></div>
   <div class="sec"><div style="display:flex;justify-content:space-between"><span class="bold">goose closet</span><span class="small">stickers unlock outfits</span></div>
@@ -547,7 +600,7 @@ SH.profile = () => {
     <div class="card" style="padding:4px 14px;background:var(--mist);border:1.5px solid var(--hl)">${A.top.map((n,i)=>`<button data-a="info:${P_(n).id}" style="display:flex;align-items:center;gap:12px;width:100%;padding:9px 0;text-align:left;${i?'border-top:1px solid var(--hl)':''}"><span class="bold" style="width:20px;color:var(--deep)">${i+1}</span>${thumb(P_(n),34,9)}<span style="flex:1">${esc(n)}</span></button>`).join('')}</div></div>
   <button data-a="theme" style="display:flex;align-items:center;gap:12px;text-align:left;padding:4px 0" role="switch" aria-checked="${isDark()}"><div style="flex:1">dark mode</div><span class="tog ${isDark()?'on':''}"></span></button>
   ${acct.accounts?`<button class="btn out" data-a="editProfile">edit name or username</button>`:''}
-  <button class="btn out" data-a="logout">log out</button>
+  <button class="btn out" data-a="logout" ${A.outArm?'style="color:var(--deep)"':''}>${A.outArm?"tap again. you can't log back in without an email":'log out'}</button>
   ${acct.accounts?`<button class="small" data-a="deleteAccount" style="padding:6px;align-self:center;${A.delArm?'color:var(--deep);font-weight:700':''}">${A.delArm?'tap again to delete your account for good':'delete my account'}</button>`:''}</div></div></div>`;
 };
 SH.story = () => {
@@ -678,7 +731,7 @@ async function newSession(st, preselect=[]) {
   if (A.s !== s) return;
   if (!deck.length) { s.failMsg = 'slim pickings out here.'; A.screen = 'failed'; render(); return; }
   deck.forEach(p => { s.seen.add(p.id); remember(p); });
-  const row = {id:newCode(), host:MY_ID, settings:{st, deck:deck.map(p=>p.id), deckId:newCode(6), places:deck.filter(p=>p.real)}};
+  const row = {id:newCode(6), host:MY_ID, settings:{st, deck:deck.map(p=>p.id), deckId:newCode(6), places:deck.filter(p=>p.real)}};
   try { await transport.createPick(row); }
   catch (e) { console.error(e); if (A.s === s) failPick("couldn't reach GoosePick. check your internet and try again."); return; }
   if (A.s !== s) return;
@@ -902,9 +955,17 @@ function render() {
   $('#app').innerHTML = V[A.screen]();
   $('#over').innerHTML = A.sheet ? SH[A.sheet]() : '';
   if (A.screen === 'swipe') bindCard();
-  if (A.screen === 'home' && !A.cheered && !A.sheet) { A.cheered = true; setTimeout(() => { const g = $('#homeGoose'); if (g) { gooseDo(g, 'honk', '4 weeks with roommates!'); const b = g.querySelector('.bub'); clearTimeout(g.bt); g.bt = setTimeout(() => b.classList.remove('on'), 2600); } }, 700); }
+  clearInterval(A.sniffT); if (A.screen === 'loading') { let k = 0; A.sniffT = setInterval(() => { const e = $('#sniff'); if (!e) return clearInterval(A.sniffT); e.textContent = SNIFF[++k % SNIFF.length]; }, 2200); }
+  if (A.screen === 'home' && !A.cheered && !A.sheet) { A.cheered = true; setTimeout(() => { const g = $('#homeGoose'); if (g) { gooseDo(g, 'honk', DEMO ? '4 weeks with roommates!' : (A.history.length ? 'honk! hungry again?' : 'honk! start your first pick')); const b = g.querySelector('.bub'); clearTimeout(g.bt); g.bt = setTimeout(() => b.classList.remove('on'), 2600); } }, 700); }
   if (A.sheet === 'backups') { const f = $('#saveForm'); f && f.addEventListener('submit', e => { e.preventDefault(); const n = $('#groupName').value.trim(); if (!n) return;
     const ids = A.s.parts.filter(p=>!p.me&&!p.left).map(p=>p.f.id); if (ids.length) A.groups.unshift({id:'g'+Date.now(),name:n,members:ids}); A.s.saved = true; render(); }); }
+  if (A.sheet === 'code') { const f = $('#codeForm'), i = $('#pickCode');
+    i.addEventListener('input', e => { const v = e.target.value.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,6); e.target.value = v.toUpperCase(); A.codeIn = v; A.codeErr = null; f.querySelector('[type=submit]').disabled = v.length !== 6; });
+    if (matchMedia('(pointer:fine)').matches) i.focus();
+    f.addEventListener('submit', async e => { e.preventDefault(); const c = A.codeIn; if (!c || c.length !== 6) return;
+      let row = null; try { row = await transport.getPick(c); } catch (err) { A.codeErr = "couldn't reach GoosePick. check your internet."; render(); return; }
+      if (!row) { A.codeErr = "no pick with that code. check it with your friend."; render(); return; }
+      A.sheet = null; A.codeIn = ''; joinPick(c, c === localStorage.getItem('gp-active')); }); }
   if (A.screen === 'auth') {
     const au = A.auth, btn = sel => $(sel);
     const bind = (id, key, fix, check) => { const el = $('#'+id); if (!el) return; el.addEventListener('input', e => { if (fix) e.target.value = fix(e.target.value); au[key] = e.target.value; check(); }); };
@@ -1007,6 +1068,7 @@ document.addEventListener('click', e => {
     case 'auth': A.auth = {mode:x, step:acct.accounts ? 'contact' : 'profile', by:acct.phoneOn ? 'phone' : 'email', contact:'', code:'', age:false, name:'', user:'', err:null, busy:false}; A.screen = 'auth'; render(); break;
     case 'sendCode': case 'resend': sendCode(); break;
     case 'verify': verifyCode(); break;
+    case 'quickStart': quickStart(); break;
     case 'editProfile': A.auth = {mode:'edit', step:'profile', age:true, name:A.user.first, user:A.user.user, err:null, busy:false}; A.sheet = null; A.screen = 'auth'; render(); break;
     case 'deleteAccount': if (!A.delArm) { A.delArm = true; keepScrollSheet(); later(() => { A.delArm = false; if (A.sheet === 'profile') keepScrollSheet(); }, 4000); break; }
       A.delArm = false; acct.deleteAccount().then(() => { forgetMe(); toast('your account is deleted'); }).catch(e => toast(e.message)); break;
@@ -1020,9 +1082,14 @@ document.addEventListener('click', e => {
       render(); break; }
     case 'finishSignup': finishProfile(); break;
     case 'profile': A.sheet = 'profile'; render(); break;
-    case 'logout': if (acct.accounts) acct.signOut(); forgetMe(); break;
+    case 'logout':
+      if (A.quick && !A.outArm) { A.outArm = true; keepScrollSheet(); later(() => { A.outArm = false; if (A.sheet === 'profile') keepScrollSheet(); }, 4000); break; }
+      A.outArm = false; if (acct.accounts) acct.signOut(); forgetMe(); break;
     case 'openStart': A.draft = defaults(); A.sheet = 'start'; render(); break;
-    case 'closeSheet': A.sheet = null; A.detail = null; render(); break;
+    case 'closeSheet': A.sheet = null; A.detail = null; A.codeErr = null; render(); break;
+    case 'introNext': if ((A.introStep||0) < INTRO.length - 1) { A.introStep = (A.introStep||0) + 1; render(); break; } // fall through
+    case 'introDone': A.introSeen = true; A.introStep = 0; A.sheet = null; save(); render(); break;
+    case 'codeOpen': A.codeIn = ''; A.codeErr = null; A.sheet = 'code'; render(); break;
     case 'speed': newSession({...defaults(), minutes:5, deckSize:10, speed:true}); break;
     case 'group': newSession(defaults(), A.groups.find(g=>g.id===x).members); break;
     case 'goose': gooseDo(b, 'honk', pick(HONKS)); buzz(); break;
@@ -1044,7 +1111,7 @@ document.addEventListener('click', e => {
     case 'installHide': A.installSeen = true; save(); render(); break;
     case 'finish': endPick(); break;
     case 'toggle': inviteBot(x, !(s.invited.has(x) || others_(s).some(p=>p.f.id===x))); break;
-    case 'invgroup': A.groups.find(g=>g.id===x).members.forEach(id => inviteBot(id, true)); break;
+    case 'invgroup': (A.groups.find(g=>g.id===x) || {members: x === 'g-practice-1' ? ['f-maya','f-priya','f-ava'] : ['f-jake','f-leo','f-sam','f-noah']}).members.forEach(id => inviteBot(id, true)); break;
     case 'startSwiping': startSwiping(); break;
     case 'undo': undo(); break;
     case 'menu': A.menu = !A.menu; render(); break;
@@ -1091,6 +1158,25 @@ async function sendCode() {
   catch (e) { au.err = e.message; }
   au.busy = false; if (A.auth === au) render();
 }
+// signed in from the email's link (in another tab, or this one): carry on
+async function linkSignedIn() {
+  const au = A.auth;
+  if (A.screen !== 'auth' || au.step !== 'code' || au.busy) return;
+  let ses = null; try { ses = await acct.session(); } catch (e) {}
+  if (!ses || A.auth !== au || au.step !== 'code') return;
+  MY_ID = ses.user.id;
+  let prof = null; try { prof = await acct.loadProfile(MY_ID); } catch (e) {}
+  if (prof) { A.user = prof; save(); toast('welcome back, ' + prof.first); afterSignIn(); return; }
+  au.step = 'profile'; au.age = false; render();
+}
+setInterval(linkSignedIn, 3000);
+async function quickStart() {
+  const au = A.auth; if (au.busy) return;
+  au.busy = true; au.err = null; render();
+  try { const ses = await acct.quickStart(); MY_ID = ses.user.id; A.quick = true; au.step = 'profile'; au.age = false; }
+  catch (e) { au.err = e.message; }
+  au.busy = false; if (A.auth === au) render();
+}
 async function verifyCode() {
   const au = A.auth; if (au.busy) return;
   au.busy = true; au.err = null; render();
@@ -1106,6 +1192,7 @@ async function verifyCode() {
 }
 async function finishProfile() {
   const au = A.auth, first = au.name.trim(), user = au.user;
+  if (rude(first) || rude(user)) { au.err = 'pick a different name or username. keep it friendly!'; render(); return; }
   if (!acct.accounts) { A.user = {id:MY_ID, first, user}; save(); toast('welcome to GoosePick, ' + first); afterSignIn(); return; }
   if (au.busy) return;
   au.busy = true; au.err = null; render();
@@ -1119,7 +1206,7 @@ async function finishProfile() {
   au.busy = false; if (A.auth === au) render();
 }
 function forgetMe() {
-  endPick(false); A.cal = null; A.user = null; A.sheet = null; A.s = null;
+  endPick(false); A.cal = null; A.user = null; A.quick = false; A.sheet = null; A.s = null;
   if (acct.accounts) MY_ID = null;
   try { localStorage.removeItem('gp-state'); } catch (e) {}
   A.screen = 'welcome'; render();
@@ -1139,7 +1226,7 @@ paintThemeColor();
 /* ---------- saving on this phone ---------- */
 function save() {
   const keep = {user:A.user, groups:A.groups, top:A.top, earned:[...A.earned], outfit:A.outfit, pending:A.pending, lastPrice:A.lastPrice, people:A.people,
-    history:A.history.slice(0, 30).map(h => ({winner:h.winner.id, people:h.people, date:+h.date})), installSeen:A.installSeen,
+    history:A.history.slice(0, 30).map(h => ({winner:h.winner.id, people:h.people, date:+h.date})), installSeen:A.installSeen, introSeen:!!A.introSeen,
     // real spots we still need (history, top list), without photo names since Google says those expire
     places:[...KNOWN.values()].filter(p => p.real && (A.history.some(h => h.winner.id === p.id) || A.top.includes(p.name) || A.pending?.place === p.name)).slice(0, 80).map(p => ({...p, photoRefs:[], photoBy:[]}))};
   try { localStorage.setItem('gp-state', JSON.stringify(keep)); } catch (e) {}
@@ -1153,13 +1240,20 @@ function load() {
     const k = JSON.parse(localStorage.getItem('gp-state') || 'null');
     if (k) {
       Object.assign(A, {user:k.user, groups:k.groups || A.groups, top:k.top || A.top, outfit:k.outfit || 'none', pending:k.pending ?? A.pending,
-        lastPrice:k.lastPrice || 2, people:k.people || {}, installSeen:!!k.installSeen});
+        lastPrice:k.lastPrice || 2, people:k.people || {}, installSeen:!!k.installSeen, introSeen:!!k.introSeen});
       if (k.earned) A.earned = new Set(k.earned);
       (k.places || []).forEach(remember);
       A.history = (k.history || []).map(h => ({winner:placeById(h.winner), people:h.people, date:new Date(h.date)})).filter(h => h.winner);
+      if (!DEMO) { // clear sample data saved by older versions
+        A.groups = A.groups.filter(g => !['g-roomies','g-lunch'].includes(g.id));
+        if (A.pending && A.pending.place === 'Pho Real' && A.pending.who === 'roommates') A.pending = null;
+        const sampleTop = ['Seoul Bowl','Boba & Bao','Slice Society','Crust Fund','Halal Cart Co.'];
+        if (A.top.length === 5 && A.top.every((t, i) => t === sampleTop[i])) A.top = [];
+        if (!A.history.length) ['first','streak','snap'].forEach(x => A.earned.delete(x));
+      }
     }
   } catch (e) {}
-  A.snaps = seedSnaps();
+  A.snaps = DEMO ? seedSnaps() : [];
   try { (JSON.parse(localStorage.getItem('gp-snaps') || '[]')).forEach(sn => A.snaps.push({...sn, at:new Date(sn.at)})); } catch (e) {}
 }
 function saveActive(code) { try { localStorage.setItem('gp-active', code); } catch (e) {} }
@@ -1172,7 +1266,7 @@ function afterSignIn() {
   const active = localStorage.getItem('gp-active');
   if (A.joinCode) { const c = A.joinCode; A.joinCode = null; joinPick(c, c === active); }
   else if (active) joinPick(active, true);
-  else { A.screen = 'home'; render(); }
+  else { A.screen = 'home'; if (!A.introSeen) { A.introStep = 0; A.sheet = 'intro'; } render(); }
 }
 if (!acct.accounts) { if (A.user) afterSignIn(); else { A.screen = 'welcome'; render(); } }
 else {
@@ -1181,7 +1275,7 @@ else {
     let ses = null;
     try { ses = await acct.session(); } catch (e) {}
     if (!ses) { A.user = null; A.screen = 'welcome'; render(); return; }
-    MY_ID = ses.user.id;
+    MY_ID = ses.user.id; A.quick = acct.isQuick(ses);
     let prof = null;
     try { prof = await acct.loadProfile(MY_ID); }
     catch (e) { if (A.user && A.user.id === MY_ID) prof = A.user; } // offline: use what this phone remembers

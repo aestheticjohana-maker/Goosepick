@@ -95,3 +95,56 @@ create trigger cleanup_old_picks after insert on public.picks for each statement
 revoke all on public.picks, public.pick_events, public.profiles from anon;
 grant select, insert on public.picks, public.pick_events to authenticated;
 grant select, insert, update on public.profiles to authenticated;
+
+-- ---------- privacy (Dec 2026) ----------
+-- You only see a pick (and its votes) if you started it or joined it with its code.
+-- Joining goes through open_pick(code), so nobody can list everyone's picks.
+create table if not exists public.pick_members (
+  pick_id  text not null references public.picks(id) on delete cascade,
+  user_id  uuid not null references auth.users(id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (pick_id, user_id)
+);
+alter table public.pick_members enable row level security;
+revoke all on public.pick_members from anon, authenticated;
+
+create or replace function public.in_pick(p text) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.picks where id = p and host = auth.uid()::text)
+      or exists (select 1 from public.pick_members where pick_id = p and user_id = auth.uid());
+$$;
+revoke all on function public.in_pick(text) from public, anon;
+grant execute on function public.in_pick(text) to authenticated;
+
+create or replace function public.open_pick(code text) returns setof public.picks language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  if not exists (select 1 from public.picks where id = lower(code) and created_at > now() - interval '2 days') then return; end if;
+  insert into public.pick_members (pick_id, user_id) values (lower(code), auth.uid()) on conflict do nothing;
+  return query select * from public.picks where id = lower(code);
+end $$;
+revoke all on function public.open_pick(text) from public, anon;
+grant execute on function public.open_pick(text) to authenticated;
+
+drop policy if exists "read picks" on public.picks;
+create policy "read picks" on public.picks for select to authenticated using (public.in_pick(id));
+drop policy if exists "read events" on public.pick_events;
+create policy "read events" on public.pick_events for select to authenticated using (public.in_pick(pick_id));
+drop policy if exists "add events" on public.pick_events;
+create policy "add events" on public.pick_events for insert to authenticated with check (
+  public.in_pick(pick_id) and exists (
+    select 1 from public.picks p
+    where p.id = pick_id
+      and p.created_at > now() - interval '2 days'
+      and (actor = auth.uid()::text or (actor like 'f-%' and p.host = auth.uid()::text))
+  )
+);
+
+-- profiles: you see your own; others' usernames only through username_taken()
+drop policy if exists "signed in people can see profiles" on public.profiles;
+drop policy if exists "see your own profile" on public.profiles;
+create policy "see your own profile" on public.profiles for select to authenticated using (id = auth.uid());
+create or replace function public.username_taken(name text) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where username = lower(name) and id <> auth.uid());
+$$;
+revoke all on function public.username_taken(text) from public, anon;
+grant execute on function public.username_taken(text) to authenticated;

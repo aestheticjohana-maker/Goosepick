@@ -1,6 +1,9 @@
 // Asks our server for real restaurants. Falls back to sample spots when
 // Google isn't set up yet, so the app always works.
 import { bearer } from './account.js';
+import { openNow } from './hours.js';
+// for a pick happening now, spots we know are closed go to the back of the deck
+const openFirst = (list, st) => st.later ? list : [...list].sort((a, b) => (openNow(a.weekHours) === false) - (openNow(b.weekHours) === false));
 
 let available = null; // null = don't know yet
 
@@ -30,9 +33,17 @@ export async function findReal(st, exclude) {
   const json = await res.json().catch(() => ({}));
   if (res.status === 401) throw new Error('sign in again to find spots.');
   if (json.error === 'message') throw new Error(json.message);
+  if (res.status === 502) {
+    // the free map servers sometimes block our server: ask them straight from this phone
+    try {
+      const { findPlacesOSM } = await import('../server/osm.js');
+      available = true;
+      return openFirst(await findPlacesOSM({ ...where, distance: st.distance, cuisines: st.cuisines, dietary: st.dietary, exclude: [...exclude], size: st.deckSize }), st);
+    } catch (e) { if (e.show) throw new Error(e.message); }
+  }
   if (!res.ok) throw new Error("couldn't load spots right now. try again in a bit.");
   available = true;
-  return json.places || [];
+  return openFirst(json.places || [], st);
 }
 
 // your spot, rounded to about a block. only sent to our server to search, never to friends.

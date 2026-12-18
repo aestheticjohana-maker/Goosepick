@@ -30,7 +30,10 @@ export async function session() {
 }
 export async function sendCode(by, contact) {
   const who = by === 'phone' ? { phone: toPhone(contact) } : { email: contact.trim().toLowerCase() };
-  const { error } = await db().auth.signInWithOtp({ ...who, options: { shouldCreateUser: true } });
+  // the email may hold a sign-in link instead of a code (Supabase's built-in email
+  // can't be changed without your own sender); the link brings people back here
+  const back = location.origin + location.pathname + location.search;
+  const { error } = await db().auth.signInWithOtp({ ...who, options: { shouldCreateUser: true, emailRedirectTo: back } });
   if (error) throw new Error(friendly(error));
 }
 export async function verifyCode(by, contact, code) {
@@ -39,6 +42,13 @@ export async function verifyCode(by, contact, code) {
   if (error) throw new Error(friendly(error));
   return data.session;
 }
+// no email or phone: an account that lives on this device only (Supabase anonymous sign-in)
+export async function quickStart() {
+  const { data, error } = await db().auth.signInAnonymously();
+  if (error) throw new Error(friendly(error));
+  return data.session;
+}
+export const isQuick = ses => !!ses?.user?.is_anonymous;
 export async function signOut() { try { await db().auth.signOut(); } catch (e) { /* already out */ } }
 
 export async function loadProfile(id) {
@@ -47,9 +57,9 @@ export async function loadProfile(id) {
   return data && { id: data.id, first: data.first_name, user: data.username };
 }
 export async function usernameFree(username, myId) {
-  const { data, error } = await db().from('profiles').select('id').eq('username', username).maybeSingle();
+  const { data, error } = await db().rpc('username_taken', { name: username });
   if (error) return true; // the save will catch it
-  return !data || data.id === myId;
+  return !data;
 }
 export async function saveProfile(id, first, username) {
   const { error } = await db().from('profiles').upsert({ id, first_name: first, username, age_ok: true, updated_at: new Date().toISOString() });

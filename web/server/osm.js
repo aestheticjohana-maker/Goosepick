@@ -2,9 +2,21 @@
 // Overpass finds places, Nominatim turns a typed place into a spot on the map.
 // Data © OpenStreetMap contributors, ODbL. The app shows that credit on every card.
 
-const OVERPASS = process.env.OSM_OVERPASS_URL || 'https://overpass-api.de/api/interpreter';
-const NOMINATIM = process.env.OSM_NOMINATIM_URL || 'https://nominatim.openstreetmap.org';
-const UA = 'GoosePick web app';
+// the main Overpass server is often busy (502/504/429), so fall back to public mirrors
+// also runs in the browser (fallback when our server is blocked by the map servers)
+const browser = typeof window !== 'undefined';
+const env = (typeof process !== 'undefined' && process.env) || {};
+const SERVERS = env.OSM_OVERPASS_URL ? [env.OSM_OVERPASS_URL] : [
+  'https://overpass-api.de/api/interpreter',          // blocks many cloud servers (Dec 2026)
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter', // answered from Vercel, a bit slow
+  'https://overpass.kumi.systems/api/interpreter',
+];
+// from phones, mail.ru answers most reliably; overpass-api.de often refuses browsers
+// mail.ru sometimes answers 504 when busy; a second try a moment later usually works
+const OVERPASS = browser ? [SERVERS[1], SERVERS[1], SERVERS[0], SERVERS[2]].filter(Boolean) : [SERVERS[0], SERVERS[1], SERVERS[1], SERVERS[2]].filter(Boolean);
+const NOMINATIM = env.OSM_NOMINATIM_URL || 'https://nominatim.openstreetmap.org';
+// Overpass and Nominatim refuse requests whose User-Agent doesn't name the app, a version and a contact (406)
+const UA = 'GoosePick/1.0 (+https://goosepick.vercel.app)';
 const RADIUS = { walk: 1600, 'short drive': 8000, anywhere: 20000 };
 
 // OpenStreetMap cuisine words -> GoosePick chips
@@ -30,6 +42,8 @@ const miles = (a, b) => {
   const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 };
+// one card color per cuisine (6 palette fills, see PHOTO_FILLS in app.js), so a deck reads at a glance
+const CUISINE_FILL = { 'fast food': 0, pizza: 1, mexican: 2, asian: 3, dessert: 4, italian: 1, indian: 2, mediterranean: 5, breakfast: 4, american: 0 };
 const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 997; };
 
 function cuisineOf(t) {
@@ -74,7 +88,7 @@ export function toCard(el, origin) {
     about: [street ? 'on ' + t['addr:street'] : '', t.takeaway === 'yes' ? 'does takeout' : '', t.outdoor_seating === 'yes' ? 'outdoor seating' : '']
       .filter(Boolean).join(' · '),
     says: [], weekHours: week, photoRefs: [], photoBy: [],
-    photos: [hue(id)],
+    photos: [c.chip in CUISINE_FILL ? (CUISINE_FILL[c.chip] + .5) / 6 : hue(id)],
     // how much the map knows about it: used to put the better-known spots first
     plainCafe: t.amenity === 'cafe' && !c.chip,
     score: ['cuisine', 'opening_hours', 'website', 'phone', 'addr:street', 'brand', 'wikidata'].filter(k => t[k]).length,
@@ -82,16 +96,23 @@ export function toCard(el, origin) {
 }
 
 async function overpass(q) {
-  const res = await fetch(OVERPASS, {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA },
-    body: 'data=' + encodeURIComponent(q),
-  });
-  if (!res.ok) { const e = new Error('overpass ' + res.status); e.status = 502; throw e; }
-  return (await res.json()).elements || [];
+  let last = 'overpass'; const tried = [];
+  for (const [i, url] of OVERPASS.entries()) {
+    if (i && url === OVERPASS[i - 1]) await new Promise(r => setTimeout(r, 1500));
+    try {
+      const res = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...(browser ? {} : { 'User-Agent': UA }) },
+        body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(25000),
+      });
+      if (res.ok) return (await res.json()).elements || [];
+      last = 'overpass ' + res.status + ' ' + new URL(url).host; tried.push(last);
+    } catch (err) { last = 'overpass ' + (err.name || 'error') + ' ' + new URL(url).host; tried.push(last); }
+  }
+  const e = new Error(tried.join(' | ') || last); e.status = 502; throw e;
 }
 async function geocode(text) {
   const u = `${NOMINATIM}/search?format=jsonv2&limit=1&q=${encodeURIComponent(text)}`;
-  const res = await fetch(u, { headers: { 'User-Agent': UA, 'Accept-Language': 'en' } });
+  const res = await fetch(u, { headers: browser ? {} : { 'User-Agent': UA, 'Accept-Language': 'en' } });
   if (!res.ok) { const e = new Error('nominatim ' + res.status); e.status = 502; throw e; }
   const [hit] = await res.json();
   if (!hit) { const e = new Error("couldn't find that place. try a city or address."); e.status = 404; e.show = true; throw e; }
@@ -115,11 +136,16 @@ export async function findPlacesOSM(body) {
   const dietary = (Array.isArray(body.dietary) ? body.dietary : []).filter(d => DIETS[d]);
   const exclude = new Set(Array.isArray(body.exclude) ? body.exclude.slice(0, 300) : []);
 
-  const els = await overpass(`[out:json][timeout:20];
-nwr["amenity"~"^(restaurant|fast_food|ice_cream|cafe)$"]["name"](around:${radius},${origin.lat},${origin.lng});
-out center tags 400;`);
+  // a box is much quicker for Overpass than a circle; the circle is applied below
+  const dLat = radius / 111320, dLng = radius / (111320 * Math.max(0.2, Math.cos(origin.lat * Math.PI / 180)));
+  const box = [origin.lat - dLat, origin.lng - dLng, origin.lat + dLat, origin.lng + dLng].map(n => n.toFixed(4)).join(',');
+  const els = await overpass(`[out:json][timeout:25][bbox:${box}];
+(node["amenity"~"^(restaurant|fast_food|ice_cream|cafe)$"]["name"];way["amenity"~"^(restaurant|fast_food|ice_cream|cafe)$"]["name"];);
+out center tags 500;`);
 
+  const maxMiles = radius / 1609.34;
   let cards = els.map(el => toCard(el, origin))
+    .filter(c => c.miles == null || c.miles <= maxMiles)
     .filter(c => c.name && !c.plainCafe) // plain coffee shops aren't meals
     .filter(c => !cuisines.length || cuisines.includes(c.cuisine))
     .filter(c => dietary.every(d => c.diet.includes(d)));
