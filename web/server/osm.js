@@ -4,10 +4,9 @@
 
 // the main Overpass server is often busy (502/504/429), so fall back to public mirrors
 const OVERPASS = process.env.OSM_OVERPASS_URL ? [process.env.OSM_OVERPASS_URL] : [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass-api.de/api/interpreter',          // blocks many cloud servers (Dec 2026)
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter', // answered from Vercel, a bit slow
   'https://overpass.kumi.systems/api/interpreter',
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
 const NOMINATIM = process.env.OSM_NOMINATIM_URL || 'https://nominatim.openstreetmap.org';
 // Overpass and Nominatim refuse requests whose User-Agent doesn't name the app, a version and a contact (406)
@@ -94,7 +93,7 @@ async function overpass(q) {
     try {
       const res = await fetch(url, {
         method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA },
-        body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(15000),
+        body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(25000),
       });
       if (res.ok) return (await res.json()).elements || [];
       last = 'overpass ' + res.status + ' ' + new URL(url).host; tried.push(last);
@@ -128,9 +127,9 @@ export async function findPlacesOSM(body) {
   const dietary = (Array.isArray(body.dietary) ? body.dietary : []).filter(d => DIETS[d]);
   const exclude = new Set(Array.isArray(body.exclude) ? body.exclude.slice(0, 300) : []);
 
-  const els = await overpass(`[out:json][timeout:20];
+  const els = await overpass(`[out:json][timeout:25];
 nwr["amenity"~"^(restaurant|fast_food|ice_cream|cafe)$"]["name"](around:${radius},${origin.lat},${origin.lng});
-out center tags 400;`);
+out center tags 250;`);
 
   let cards = els.map(el => toCard(el, origin))
     .filter(c => c.name && !c.plainCafe) // plain coffee shops aren't meals
