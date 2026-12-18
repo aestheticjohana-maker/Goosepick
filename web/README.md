@@ -8,13 +8,13 @@ where it opens like a normal app.
   straight from the approved clickable preview, so the look is the same.
 - Live group picks go through [Supabase](https://supabase.com) (free plan).
 - Meant to be hosted on [Vercel](https://vercel.com) (free plan).
-- Restaurants come from Google Maps (Places API).
+- Restaurants come from OpenStreetMap (free). Google Places is built in and can be switched on with a key.
 
 ## What works now
 
 - Real accounts: sign up / log in with a 6-digit code sent by email (phone codes are built in, switched off until a text provider is set up)
 - Unique usernames you can change later, first name, 13+ check, log out, delete account
-- Real restaurants near you from Google Maps: photos, rating, price, open hours, "what people say", open in Maps, call.
+- Real restaurants near you from OpenStreetMap (free): name, cuisine, distance, hours when listed, dietary tags, open in Maps.
   Near me (uses your location, rounded to about a block, only sent to our server) or "somewhere else" (type a place)
 - Start a pick (or speed pick) → share a link → signed-in friends join a lobby → everyone swipes the same deck with the same timer
 - Results are worked out the same way on every phone: most yes votes wins, ties go to "goose picks" or a rematch
@@ -23,7 +23,7 @@ where it opens like a normal app.
 - Add to home screen
 
 Anything not set up yet falls back on its own: no Supabase = no accounts and picks only between tabs
-in one browser; no Google key = sample restaurants.
+in one browser; no Google key = OpenStreetMap.
 
 ## Not yet
 
@@ -32,7 +32,7 @@ in one browser; no Google key = sample restaurants.
 
 ## Put it online
 
-You need 3 free accounts (Google needs a card on file, see costs below). About 30 minutes.
+You need 2 free accounts, no card. About 20 minutes.
 
 ### 1. Supabase: accounts and live picks
 
@@ -47,17 +47,16 @@ Email limit: Supabase's built-in email only sends **2 emails an hour** for the w
 not for friends. To lift it, add your own email sender under **Authentication → Emails → SMTP Settings**
 (for example Resend's free plan). That needs a domain name (about $10 to $15 a year), which can also be the website address.
 
-### 2. Google Maps: real restaurants
+### 2. Restaurants: nothing to set up
 
-1. console.cloud.google.com → sign in → create a project called `goosepick`.
-2. **Billing**: add a card. Google gives free monthly usage, so testing costs $0 (see costs below).
-3. **APIs & Services → Library** → search **Places API (New)** → **Enable**.
-4. **APIs & Services → Credentials → Create credentials → API key**. Edit the key: under **API restrictions** pick
-   **Restrict key** → **Places API (New)** → save. Copy the key. Never put it in the app code or share it.
-5. Safety nets: **Billing → Budgets & alerts** → make a $5 budget with email alerts. **APIs & Services → Places API (New) → Quotas** → lower the daily request limit (for example 300).
+Restaurants come free from OpenStreetMap (no account, no card). Cards show the cuisine picture
+instead of photos, and there are no ratings or reviews. Every card credits "© OpenStreetMap contributors",
+which their license requires, so leave that in.
 
-Costs (Dec 2026): each pick uses 1 search (1,000 free a month, then about $40 per 1,000) and up to ~20 photos
-(1,000 free a month, then $7 per 1,000; photos are shared between friends in the same pick). So roughly 50 picks a month are free.
+Later, for photos, ratings and reviews, Google Places can be switched back on: make a Google Cloud
+project with billing, enable **Places API (New)**, make an API key restricted to it, set a budget alert,
+and add it on Vercel as `GOOGLE_PLACES_KEY`. Roughly 50 picks a month fit in Google's free amount.
+The Google code is still in `server/places.js`.
 
 ### 3. Vercel: the website
 
@@ -66,7 +65,7 @@ Costs (Dec 2026): each pick uses 1 search (1,000 free a month, then about $40 pe
 3. **Environment Variables**:
    - `VITE_SUPABASE_URL` = Supabase Project URL
    - `VITE_SUPABASE_ANON_KEY` = Supabase publishable key
-   - `GOOGLE_PLACES_KEY` = the Google key (no `VITE_` in front, so it stays secret on the server)
+   - (only if you switch Google back on) `GOOGLE_PLACES_KEY`
    - optional later: `VITE_PHONE_SIGNIN` = `on` after setting up a text provider (Twilio) in Supabase **Authentication → Sign In / Providers → Phone**. Texts cost money per message.
 4. **Deploy**. Vercel builds `main`; until the web app is merged, set **Settings → Environments → Production → Branch Tracking** to this branch, or merge first.
 
@@ -85,7 +84,7 @@ Code map:
 - `src/app.js` all screens and taps (same structure as the preview)
 - `src/live.js` live picks: events, sync, and the rules for who wins
 - `src/account.js` sign in with a code, profiles, usernames
-- `src/realplaces.js` + `api/places.js`, `api/photo.js`, `server/places.js` real restaurants (Google key stays on the server)
+- `src/realplaces.js` + `api/places.js`, `api/photo.js`, `server/osm.js` (OpenStreetMap, default), `server/places.js` (Google, optional) real restaurants
 - `src/styles.css`, `src/font.css` look and logo font (Grandstander, OFL)
 - `public/` app icons, manifest, service worker
 - `supabase/schema.sql` database tables and safety rules

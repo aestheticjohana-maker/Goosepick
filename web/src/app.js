@@ -51,7 +51,7 @@ const PLACES = RAW.map(([name,cuisine,price,rating,miles,hours,soon,diet]) => {
 });
 const ABOUT = {"Tacos El Gordito": ["Street tacos on fresh corn tortillas, griddled to order. Late-night counter with a salsa bar.", ["al pastor tacos", "birria quesadilla with consommé", "elote cup"]], "Noodle Bar 88": ["Hand-pulled noodles in rich broths, plus small plates to share.", ["spicy beef noodle soup", "dan dan noodles", "cucumber salad"]], "Slice Society": ["New York style pizza by the slice or the whole pie. Quick, cheap, big slices.", ["pepperoni slice", "hot honey square", "garlic knots"]], "Sundae Service": ["Small-batch ice cream and soft serve with lots of toppings.", ["matcha soft serve", "brown butter sundae", "affogato"]], "Big Bun Burgers": ["Smash burgers, crinkle fries and thick shakes.", ["double smash burger", "animal-style fries", "cookie shake"]], "Curry Up": ["North Indian curries, fresh naan and rice bowls. Lots of vegan options.", ["butter chicken", "chana masala", "garlic naan"]], "Pita Pit Stop": ["Pitas, bowls and plates with house-made hummus and sauces.", ["chicken shawarma pita", "falafel bowl", "loaded fries with garlic sauce"]], "Mama Rosa's": ["Sit-down Italian with fresh pasta and wood-fired dishes. Good for birthdays.", ["vodka rigatoni", "chicken parm", "tiramisu"]], "Short Stack Diner": ["Classic diner breakfast all day, open 24 hours.", ["buttermilk pancakes", "chicken and waffles", "breakfast burrito"]], "Seoul Bowl": ["Korean rice bowls, fried chicken and stews.", ["bibimbap", "Korean fried chicken", "kimchi jjigae"]], "Burrito Barn": ["Big burritos and bowls built your way, cheap and filling.", ["carne asada burrito", "veggie bowl", "chips and guac"]], "Crust Fund": ["Sourdough pizza with creative toppings and gluten-free crust.", ["margherita", "mushroom truffle pie", "burrata salad"]], "The Melt Down": ["Grilled cheese sandwiches and tomato soup, done many ways.", ["classic grilled cheese and tomato soup", "mac and cheese melt", "pesto melt"]], "Pho Real": ["Vietnamese pho, banh mi and fresh rolls.", ["rare beef pho", "lemongrass chicken banh mi", "spring rolls"]], "Halal Cart Co.": ["Halal cart classics over rice with white and red sauce. Open till 3am.", ["chicken over rice", "lamb gyro", "falafel platter"]], "Dough Bros Donuts": ["Fresh yeast and cake donuts, plus coffee.", ["glazed raised donut", "maple bacon bar", "cold brew"]], "Wing Theory": ["Wings in a dozen sauces, from mild to very hot.", ["lemon pepper wings", "honey chipotle wings", "waffle fries"]], "Tandoori Nights": ["Tandoor-cooked dishes and curries, family style.", ["tandoori chicken", "lamb rogan josh", "mango lassi"]], "Green Fork": ["Salads, grain bowls and wraps with mostly plant-based options.", ["harvest bowl", "crispy tofu wrap", "lemon tahini salad"]], "Sushi Go Round": ["Conveyor-belt sushi and hand rolls. Plates priced by color.", ["salmon nigiri", "spicy tuna hand roll", "miso soup"]], "Waffle Wagon": ["Liège waffles, sweet or savory, from a counter that closes mid-afternoon.", ["strawberry nutella waffle", "fried chicken waffle", "biscoff waffle"]], "Nonna's Kitchen": ["Homestyle Italian, big portions to share.", ["lasagna", "chicken marsala", "cannoli"]], "Quesadilla Queen": ["Quesadillas of every kind, plus aguas frescas.", ["birria quesadilla", "mushroom and poblano quesadilla", "horchata"]], "Boba & Bao": ["Bubble tea and steamed bao buns.", ["brown sugar boba milk", "pork belly bao", "taro slush"]], "The Gilded Fig": ["Dressy Mediterranean small plates and wood-grilled mains.", ["whipped feta with honey", "grilled branzino", "lamb kofta"]], "Fry Day": ["Fries and loaded fry baskets with lots of dips.", ["truffle fries", "loaded cheese fries", "sweet potato fries"]]};
 PLACES.forEach(p => { const a = ABOUT[p.name]; p.about = a[0]; p.popular = a[1]; });
-const info = p => [p.rating ? p.rating.toFixed(1)+' ★' : 'new', p.kind && p.real ? p.kind.toLowerCase() : p.cuisine, p.price ? '$'.repeat(p.price) : '', p.miles == null ? '' : p.miles<.2?'right here':p.miles.toFixed(1)+' mi'].filter(Boolean).join(' · ');
+const info = p => [p.rating ? p.rating.toFixed(1)+' ★' : p.src === 'osm' ? '' : 'new', p.kind && p.real ? p.kind.toLowerCase() : p.cuisine, p.price ? '$'.repeat(p.price) : '', p.miles == null ? '' : p.miles<.2?'right here':p.miles.toFixed(1)+' mi'].filter(Boolean).join(' · ');
 // every place this phone knows: the sample ones plus real ones from picks
 const KNOWN = new Map(PLACES.map(p => [p.id, p]));
 const remember = p => { if (p && p.id) KNOWN.set(p.id, p); return p; };
@@ -439,7 +439,7 @@ function cardHTML(p, pi) {
    <div class="stamp big"></div>
    <div class="panel info" style="bottom:86px"><h2 class="title">${esc(p.name)}</h2><div style="opacity:.9">${esc(info(p))}</div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:baseline"><span style="opacity:.9">${esc(p.hours)}${p.soon?' · closes soon':''}</span>${tags}</div>
-   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><span style="font-size:11px;opacity:.6">${p.real?`Google Maps${p.photoBy&&p.photoBy[pi]&&p.photoBy[pi].length?' · photo '+esc(p.photoBy[pi][0].name):''}`:'sample data'}</span><span style="font-size:13px;font-weight:700;color:var(--deep)">what they sell ›</span></div></div>`;
+   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><span style="font-size:11px;opacity:.6">${p.src==='osm'?'© OpenStreetMap':p.real?`Google Maps${p.photoBy&&p.photoBy[pi]&&p.photoBy[pi].length?' · photo '+esc(p.photoBy[pi][0].name):''}`:'sample data'}</span><span style="font-size:13px;font-weight:700;color:var(--deep)">${p.src==='osm'?'details':'what they sell'} ›</span></div></div>`;
 }
 
 V.waiting = () => {
@@ -493,7 +493,7 @@ V.reveal = () => {
     <div style="position:absolute;bottom:262px;right:22px;z-index:2">${gooseImg(96,'dance r')}</div>
     <div class="panel" style="bottom:16px;gap:8px;padding:18px" id="revealBody">
       <div style="opacity:.9">${esc(headline(r.winner.yes, r.voters))}</div>
-      <button class="big rise" data-a="info:${p.id}" style="text-align:left">${esc(p.name)} <span style="font-size:15px;font-weight:700;color:var(--deep);letter-spacing:0;vertical-align:middle">what they sell ›</span></button>
+      <button class="big rise" data-a="info:${p.id}" style="text-align:left">${esc(p.name)} <span style="font-size:15px;font-weight:700;color:var(--deep);letter-spacing:0;vertical-align:middle">${p.src==='osm'?'details':'what they sell'} ›</span></button>
       <div style="font-size:13px;opacity:.75">${esc(likeLine(r.winner, r.voters, s.st.showWho))}</div>
       <div style="padding-top:12px"><button class="btn beak" data-a="maps:${p.id}">open in Maps</button></div>
       <button data-a="backups" style="font-size:13px;opacity:.8;padding-top:6px">⌃ ${r.backups.length?'backups':'save this group'}</button>
@@ -598,12 +598,12 @@ SH.details = () => {
   const top = `<div style="display:flex;gap:14px;align-items:center">${thumb(p,64,16)}<div><h2 class="title">${esc(p.name)}</h2><div class="small" style="font-size:14px">${esc(info(p))}</div></div></div>`;
   const pill = (t, i) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--feather)"><span style="width:26px;height:26px;border-radius:50%;background:var(--creamsicle);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none">${i+1}</span>${esc(t)}</div>`;
   const body = p.real ? `
-   ${p.about ? `<div>${esc(p.about)}</div>` : p.kind ? `<div>${esc(p.kind)}.</div>` : ''}
+   ${p.src==='osm' ? `<div>${esc(p.kind)}${p.about?' · '+esc(p.about):''}</div>` : p.about ? `<div>${esc(p.about)}</div>` : p.kind ? `<div>${esc(p.kind)}.</div>` : ''}
    ${p.says && p.says.length ? `<div class="sec" style="gap:8px"><div class="bold">what people say</div>${p.says.map(q => `<div style="padding:10px 12px;border-radius:14px;background:var(--feather)"><div>"${esc(q.text)}"</div><div class="small" style="margin-top:4px">${q.uri?`<a href="${esc(q.uri)}" target="_blank" rel="noopener" style="color:inherit">${esc(q.by)}</a>`:esc(q.by)} on Google</div></div>`).join('')}</div>` : ''}
-   <div class="small">${p.reviews} reviews · ${esc(p.hours)}${p.soon?' · closes soon':''}</div>
-   ${p.weekHours && p.weekHours.length ? `<details class="small"><summary>all hours</summary>${p.weekHours.map(h => `<div>${esc(h)}</div>`).join('')}</details>` : ''}
-   ${p.diet.length?`<div class="small">has vegetarian options</div>`:''}
-   <div class="small" style="font-size:11px">info from Google Maps</div>
+   ${p.src==='osm' ? (p.hours && !p.weekHours.length ? `<div class="small">${esc(p.hours)}</div>` : '') : `<div class="small">${p.reviews} reviews · ${esc(p.hours)}${p.soon?' · closes soon':''}</div>`}
+   ${p.weekHours && p.weekHours.length ? `<details class="small" ${p.src==='osm'?'open':''}><summary>${p.src==='osm'?'hours':'all hours'}</summary>${p.weekHours.map(h => `<div>${esc(h)}</div>`).join('')}</details>` : ''}
+   ${p.diet.length?`<div class="small">has ${p.diet.slice().sort().join(' · ')} options</div>`:''}
+   <div class="small" style="font-size:11px">${p.src==='osm'?`info from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">© OpenStreetMap contributors</a>. hours can be out of date.`:'info from Google Maps'}</div>
    ${p.maps ? `<a class="btn out" href="${esc(p.maps)}" target="_blank" rel="noopener">view on Google Maps</a>` : ''}` : `
    <div>${esc(p.about || '')}</div>
    ${p.popular && p.popular.length ? `<div class="sec" style="gap:8px"><div class="bold">what's popular</div>${p.popular.map(pill).join('')}</div>` : ''}
@@ -775,7 +775,7 @@ function results(S) {
     if (!ids.every(id => S.rematch[id])) return 'rematch';
     const counts = s.rematchPlaces.map(pl => ({pl, n:ids.filter(id => S.rematch[id] === pl.id).length}));
     const best = Math.max(...counts.map(c => c.n));
-    const win = counts.filter(c => c.n === best).map(c => c.pl).sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name))[0];
+    const win = counts.filter(c => c.n === best).map(c => c.pl).sort((a, b) => (b.rating||0) - (a.rating||0) || a.name.localeCompare(b.name))[0];
     const w = {p:win, yes:best, likers:ids.filter(id => S.rematch[id] === win.id).map(nameOf).sort()};
     const loser = s.tied.find(t => t.p.id !== win.id);
     return reveal(w, ids.length, loser ? [loser] : []);

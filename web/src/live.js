@@ -191,7 +191,7 @@ export function rank(S, lookup) {
   const ranked = S.deck.map(lookup).filter(Boolean).map(pl => {
     const likers = voters.filter(v => S.votes[v.id][pl.id] === 'goose');
     return { p: pl, yes: likers.length, likerIds: likers.map(v => v.id) };
-  }).filter(r => r.yes > 0).sort((a, b) => b.yes - a.yes || b.p.rating - a.p.rating || a.p.name.localeCompare(b.p.name));
+  }).filter(r => r.yes > 0).sort((a, b) => b.yes - a.yes || (b.p.rating || 0) - (a.p.rating || 0) || a.p.name.localeCompare(b.p.name));
   const tied = ranked.filter(r => ranked.length && r.yes === ranked[0].yes);
   return { voters: voters.length, ranked, tied };
 }

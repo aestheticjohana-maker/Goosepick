@@ -29,6 +29,7 @@ export async function findReal(st, exclude) {
   if (res.status === 501 || res.status === 404) { available = false; return null; }
   const json = await res.json().catch(() => ({}));
   if (res.status === 401) throw new Error('sign in again to find spots.');
+  if (json.error === 'message') throw new Error(json.message);
   if (!res.ok) throw new Error("couldn't load spots right now. try again in a bit.");
   available = true;
   return json.places || [];
