@@ -116,7 +116,7 @@ input{font:inherit;color:var(--crayon)}
 .tog::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
 .tog.on{background:var(--beak)}.tog.on::after{transform:translateX(20px)}
 .theme{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:99px;background:color-mix(in srgb,var(--feather) 85%,transparent);font-size:13px;font-weight:600;color:var(--crayon);box-shadow:0 1px 4px rgba(0,0,0,.12)}
-.scene{position:absolute;inset:0;width:100%;height:100%}
+.scene{position:absolute;inset:0;width:100%;height:100%}.scene.wide{display:none}@media(min-aspect-ratio:1/1){.scene.wide{display:block}.scene.tall{display:none}}
 .code{letter-spacing:.6em;font-size:24px;text-align:center;font-variant-numeric:tabular-nums;font-weight:700}
 .check{display:flex;gap:10px;align-items:center;text-align:left;font-size:14px}
 .check i{width:22px;height:22px;border-radius:6px;border:2px solid var(--hl);flex:none;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:14px;font-weight:700;color:var(--onbeak)}
