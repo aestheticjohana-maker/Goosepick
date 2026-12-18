@@ -323,6 +323,7 @@ V.home = () => {
       ${meal?`<div class="small">${meal} time?</div>`:''}
       <h1 class="big">where are we eating?</h1>
       <div style="display:flex;gap:12px"><button class="btn beak" data-a="openStart">start a pick</button><button class="btn out" style="width:130px;flex:none" data-a="speed">speed pick</button></div>
+      <button class="small" data-a="codeOpen" style="align-self:flex-start;padding:2px 0;font-size:14px">got a code from a friend? <b style="color:var(--deep)">join with a code</b></button>
     </div></div>
     ${!standalone() && !A.installSeen?`<div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--mist);border:1.5px solid var(--hl)"><img src="/icons/icon-192.png" alt="" style="width:40px;height:40px;border-radius:10px"><button data-a="install" style="flex:1;text-align:left"><span class="bold" style="display:block">put GoosePick on your home screen</span><span class="small">opens like a real app. takes 5 seconds.</span></button><button data-a="installHide" aria-label="hide" style="padding:6px;color:var(--gray)">✕</button></div>`:''}
     <button class="wrapc" data-a="wrapped"><span style="font-size:30px">🎁</span><span style="flex:1"><span class="bold" style="display:block">your 2026 GoosePick wrapped</span><span style="font-size:13px;opacity:.75">top spots, top cuisine, your eating buddy</span></span><span style="font-size:20px">›</span></button>
@@ -375,6 +376,7 @@ V.failed = () => `<div class="scr pad" style="padding-top:56px;padding-bottom:24
 
 const shareCard = () => `<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--mist);border:1.5px solid var(--hl)">
   <div><div class="bold">send this link to your friends</div><div class="small">they open it, tap join, and swipe with you.</div></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:12px;background:var(--feather)"><span class="small">or they tap <b>join with a code</b> and type</span><span class="bold" style="font-size:22px;letter-spacing:3px;font-family:ui-monospace,Menlo,monospace" aria-label="pick code ${esc(A.s.code.split('').join(' '))}">${esc(A.s.code.toUpperCase())}</span></div>
   <button data-a="copyLink" style="text-align:left;padding:12px 14px;border-radius:12px;background:var(--feather);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" aria-label="copy link">${esc(A.s.link.replace(/^https?:\/\//,''))}</button>
   <div style="display:flex;gap:10px"><button class="btn beak" style="height:46px" data-a="shareLink">share link</button><button class="btn out" style="height:46px;width:100px;flex:none" data-a="copyLink">copy</button></div></div>`;
 V.invite = () => {
@@ -517,6 +519,12 @@ SH.install = () => {
     : `${step(1, 'open your browser menu (the ⋮ button)')}${step(2, 'tap <b>Add to Home screen</b> or <b>Install app</b>')}`}
   <button class="btn out" data-a="closeSheet">got it</button></div></div>`;
 };
+SH.code = () => `<div class="dim" data-a="closeSheet"></div><div class="sheet" style="height:auto"><div class="grab"></div>
+  <form id="codeForm" class="pad" style="display:flex;flex-direction:column;gap:14px;padding-top:22px;padding-bottom:26px">
+  <h2 class="title">join with a code</h2><div class="small" style="font-size:15px">ask whoever started the pick for the code on their screen.</div>
+  <input class="field code" id="pickCode" maxlength="7" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-size:24px" value="${esc(A.codeIn||'')}">
+  ${A.codeErr?`<div class="small" role="alert" style="color:var(--deep);font-weight:700">${esc(A.codeErr)}</div>`:''}
+  <button class="btn beak" type="submit" ${(A.codeIn||'').length===6?'':'disabled'}>join</button></form></div>`;
 SH.start = () => {
   const st = A.draft, row = (t, body) => `<div class="sec"><div class="small">${t}</div>${body}</div>`;
   return `<div class="dim" data-a="closeSheet"></div><div class="sheet" style="height:94%"><div class="grab"></div>
@@ -679,7 +687,7 @@ async function newSession(st, preselect=[]) {
   if (A.s !== s) return;
   if (!deck.length) { s.failMsg = 'slim pickings out here.'; A.screen = 'failed'; render(); return; }
   deck.forEach(p => { s.seen.add(p.id); remember(p); });
-  const row = {id:newCode(), host:MY_ID, settings:{st, deck:deck.map(p=>p.id), deckId:newCode(6), places:deck.filter(p=>p.real)}};
+  const row = {id:newCode(6), host:MY_ID, settings:{st, deck:deck.map(p=>p.id), deckId:newCode(6), places:deck.filter(p=>p.real)}};
   try { await transport.createPick(row); }
   catch (e) { console.error(e); if (A.s === s) failPick("couldn't reach GoosePick. check your internet and try again."); return; }
   if (A.s !== s) return;
@@ -906,6 +914,13 @@ function render() {
   if (A.screen === 'home' && !A.cheered && !A.sheet) { A.cheered = true; setTimeout(() => { const g = $('#homeGoose'); if (g) { gooseDo(g, 'honk', '4 weeks with roommates!'); const b = g.querySelector('.bub'); clearTimeout(g.bt); g.bt = setTimeout(() => b.classList.remove('on'), 2600); } }, 700); }
   if (A.sheet === 'backups') { const f = $('#saveForm'); f && f.addEventListener('submit', e => { e.preventDefault(); const n = $('#groupName').value.trim(); if (!n) return;
     const ids = A.s.parts.filter(p=>!p.me&&!p.left).map(p=>p.f.id); if (ids.length) A.groups.unshift({id:'g'+Date.now(),name:n,members:ids}); A.s.saved = true; render(); }); }
+  if (A.sheet === 'code') { const f = $('#codeForm'), i = $('#pickCode');
+    i.addEventListener('input', e => { const v = e.target.value.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,6); e.target.value = v.toUpperCase(); A.codeIn = v; A.codeErr = null; f.querySelector('[type=submit]').disabled = v.length !== 6; });
+    if (matchMedia('(pointer:fine)').matches) i.focus();
+    f.addEventListener('submit', async e => { e.preventDefault(); const c = A.codeIn; if (!c || c.length !== 6) return;
+      let row = null; try { row = await transport.getPick(c); } catch (err) { A.codeErr = "couldn't reach GoosePick. check your internet."; render(); return; }
+      if (!row) { A.codeErr = "no pick with that code. check it with your friend."; render(); return; }
+      A.sheet = null; A.codeIn = ''; joinPick(c, c === localStorage.getItem('gp-active')); }); }
   if (A.screen === 'auth') {
     const au = A.auth, btn = sel => $(sel);
     const bind = (id, key, fix, check) => { const el = $('#'+id); if (!el) return; el.addEventListener('input', e => { if (fix) e.target.value = fix(e.target.value); au[key] = e.target.value; check(); }); };
@@ -1026,7 +1041,8 @@ document.addEventListener('click', e => {
       if (A.quick && !A.outArm) { A.outArm = true; keepScrollSheet(); later(() => { A.outArm = false; if (A.sheet === 'profile') keepScrollSheet(); }, 4000); break; }
       A.outArm = false; if (acct.accounts) acct.signOut(); forgetMe(); break;
     case 'openStart': A.draft = defaults(); A.sheet = 'start'; render(); break;
-    case 'closeSheet': A.sheet = null; A.detail = null; render(); break;
+    case 'closeSheet': A.sheet = null; A.detail = null; A.codeErr = null; render(); break;
+    case 'codeOpen': A.codeIn = ''; A.codeErr = null; A.sheet = 'code'; render(); break;
     case 'speed': newSession({...defaults(), minutes:5, deckSize:10, speed:true}); break;
     case 'group': newSession(defaults(), A.groups.find(g=>g.id===x).members); break;
     case 'goose': gooseDo(b, 'honk', pick(HONKS)); buzz(); break;
