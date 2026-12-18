@@ -89,7 +89,7 @@ export function toCard(el, origin) {
 }
 
 async function overpass(q) {
-  let last = 'overpass';
+  let last = 'overpass'; const tried = [];
   for (const url of OVERPASS) {
     try {
       const res = await fetch(url, {
@@ -97,10 +97,10 @@ async function overpass(q) {
         body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(15000),
       });
       if (res.ok) return (await res.json()).elements || [];
-      last = 'overpass ' + res.status + ' ' + new URL(url).host;
-    } catch (err) { last = 'overpass ' + (err.name || 'error') + ' ' + new URL(url).host; }
+      last = 'overpass ' + res.status + ' ' + new URL(url).host; tried.push(last);
+    } catch (err) { last = 'overpass ' + (err.name || 'error') + ' ' + new URL(url).host; tried.push(last); }
   }
-  const e = new Error(last); e.status = 502; throw e;
+  const e = new Error(tried.join(' | ') || last); e.status = 502; throw e;
 }
 async function geocode(text) {
   const u = `${NOMINATIM}/search?format=jsonv2&limit=1&q=${encodeURIComponent(text)}`;
