@@ -2,7 +2,13 @@
 // Overpass finds places, Nominatim turns a typed place into a spot on the map.
 // Data © OpenStreetMap contributors, ODbL. The app shows that credit on every card.
 
-const OVERPASS = process.env.OSM_OVERPASS_URL || 'https://overpass-api.de/api/interpreter';
+// the main Overpass server is often busy (502/504/429), so fall back to public mirrors
+const OVERPASS = process.env.OSM_OVERPASS_URL ? [process.env.OSM_OVERPASS_URL] : [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+];
 const NOMINATIM = process.env.OSM_NOMINATIM_URL || 'https://nominatim.openstreetmap.org';
 const UA = 'GoosePick web app';
 const RADIUS = { walk: 1600, 'short drive': 8000, anywhere: 20000 };
@@ -82,12 +88,18 @@ export function toCard(el, origin) {
 }
 
 async function overpass(q) {
-  const res = await fetch(OVERPASS, {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA },
-    body: 'data=' + encodeURIComponent(q),
-  });
-  if (!res.ok) { const e = new Error('overpass ' + res.status); e.status = 502; throw e; }
-  return (await res.json()).elements || [];
+  let last = 'overpass';
+  for (const url of OVERPASS) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA },
+        body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(15000),
+      });
+      if (res.ok) return (await res.json()).elements || [];
+      last = 'overpass ' + res.status + ' ' + new URL(url).host;
+    } catch (err) { last = 'overpass ' + (err.name || 'error') + ' ' + new URL(url).host; }
+  }
+  const e = new Error(last); e.status = 502; throw e;
 }
 async function geocode(text) {
   const u = `${NOMINATIM}/search?format=jsonv2&limit=1&q=${encodeURIComponent(text)}`;
