@@ -154,3 +154,14 @@ input{font:inherit;color:var(--crayon)}
 a.btn{text-decoration:none;color:inherit}
 details summary{cursor:pointer;color:var(--deep);font-weight:700}
 .sw .top{background:var(--feather);padding-bottom:14px}
+/* home: two columns on bigger screens */
+.hgrid{display:flex;flex-direction:column;gap:28px}.cgrid{display:flex;flex-direction:column;gap:18px}.hcol{display:flex;flex-direction:column;gap:28px;min-width:0}
+@media(min-width:1000px){
+  #phone .scr.wide{padding-inline:0}
+  #phone .scr.wide .scroll>.pad{--side:max(24px,calc((100vw - 1080px)/2));padding-inline:var(--side)}
+  .hgrid{display:grid;grid-template-columns:1.15fr 1fr;gap:40px;align-items:start}
+  .hhead{margin-inline:calc(-1 * var(--side))!important;padding-inline:var(--side)!important;border-radius:0!important}
+  .hhead h1.big{font-size:44px}
+  .cgrid{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:start}.cgrid>.card{margin-top:142px;max-height:calc(100dvh - 300px);overflow:auto}
+  .hhead .btnrow{max-width:620px}
+}

@@ -275,7 +275,8 @@ V.calendar = () => {
       <div>${mine?'':`<b>${esc(friend(sn.by).first)}</b> · `}${esc(sn.what)}${sn.place?` <span style="color:var(--gray)">at ${esc(sn.place)}</span>`:''}</div>
       <div class="small">${timeText(sn.at)} · ${esc(who)}</div></div>${mine?'':avatar(friend(sn.by),32)}</div>`;
   });
-  return `<div class="scr" style="animation:none"><div class="scroll"><div class="pad" style="display:flex;flex-direction:column;gap:18px;padding-top:48px;padding-bottom:110px">
+  return `<div class="scr wide" style="animation:none"><div class="scroll"><div class="pad" style="display:flex;flex-direction:column;gap:18px;padding-top:48px;padding-bottom:110px">
+    <div class="cgrid"><div class="hcol" style="gap:18px">
     <div style="display:flex;align-items:center;justify-content:space-between">
       <button class="x" data-a="month:-1" aria-label="previous month"><svg width="9" height="15" viewBox="0 0 10 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2L2 8l6 6"/></svg></button>
       <h1 class="title" style="font-size:28px">${MONTHS[c.m].toLowerCase()}${c.y!==today.getFullYear()?' '+c.y:''}</h1>
@@ -283,10 +284,11 @@ V.calendar = () => {
     </div>
     <div class="chips" style="justify-content:center">${chip('me',mine,'calview:me')}${chip('friends',!mine,'calview:friends')}</div>
     <div class="cal">${['S','M','T','W','T','F','S'].map(d=>`<div class="small" style="text-align:center">${d}</div>`).join('')}${cells}</div>
+    </div>
     <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
       ${c.sel?`<div style="display:flex;justify-content:space-between"><span class="bold">${esc(shortDate(new Date(...c.sel.split('-').map((v,i)=>i===1?v-1:+v))))}</span><button class="small" data-a="clearSel" style="color:var(--deep);font-weight:700">show all</button></div>`:''}
       ${rows || `<div style="color:var(--gray);text-align:center;padding:10px 0">${mine?'no snaps yet. tap + after you eat.':'no snaps from friends this month.'}</div>`}
-    </div>
+    </div></div>
   </div></div>
   <button class="fab" data-a="snap" aria-label="snap your food"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M11 3v16M3 11h16"/></svg></button>
   ${tabBar('calendar')}</div>`;
@@ -321,15 +323,16 @@ const backdrop = () => `<svg class="backdrop" viewBox="0 0 390 844" preserveAspe
 </svg>`;
 V.home = () => {
   const meal = mealTime();
-  return `<div class="scr" style="background:var(--feather)"><div class="scroll" style="position:relative"><div class="pad" style="display:flex;flex-direction:column;gap:28px;padding-bottom:110px">
-    <div style="position:relative;overflow:hidden;background:var(--mist);margin:0 -20px;padding:44px 20px 26px;border-radius:0 0 28px 28px;display:flex;flex-direction:column;gap:20px">
+  return `<div class="scr wide" style="background:var(--feather)"><div class="scroll" style="position:relative;overflow-x:hidden"><div class="pad" style="display:flex;flex-direction:column;gap:28px;padding-bottom:110px">
+    <div class="hhead" style="position:relative;overflow:hidden;background:var(--mist);margin:0 -20px;padding:44px 20px 26px;border-radius:0 0 28px 28px;display:flex;flex-direction:column;gap:20px">
     <div style="display:flex;justify-content:space-between;align-items:center">${themeBtn()}<button data-a="profile" aria-label="your profile">${avatar(A.user||ME,36)}</button></div>
     <div style="display:flex;flex-direction:column;gap:16px">
       ${meal?`<div class="small">${meal} time?</div>`:''}
       <h1 class="big">where are we eating?</h1>
-      <div style="display:flex;gap:12px"><button class="btn beak" data-a="openStart">start a pick</button><button class="btn out" style="width:130px;flex:none" data-a="speed">speed pick</button></div>
+      <div class="btnrow" style="display:flex;gap:12px"><button class="btn beak" data-a="openStart">start a pick</button><button class="btn out" style="width:130px;flex:none" data-a="speed">speed pick</button></div>
       <button class="small" data-a="codeOpen" style="align-self:flex-start;padding:2px 0;font-size:14px">got a code from a friend? <b style="color:var(--deep)">join with a code</b></button>
     </div></div>
+    <div class="hgrid"><div class="hcol">
     ${!standalone() && !A.installSeen?`<div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--mist);border:1.5px solid var(--hl)"><img src="/icons/icon-192.png" alt="" style="width:40px;height:40px;border-radius:10px"><button data-a="install" style="flex:1;text-align:left"><span class="bold" style="display:block">put GoosePick on your home screen</span><span class="small">opens like a real app. takes 5 seconds.</span></button><button data-a="installHide" aria-label="hide" style="padding:6px;color:var(--gray)">✕</button></div>`:''}
     ${DEMO || A.history.length >= 3 ? `<button class="wrapc" data-a="wrapped"><span style="font-size:30px">🎁</span><span style="flex:1"><span class="bold" style="display:block">your 2026 GoosePick wrapped</span><span style="font-size:13px;opacity:.75">top spots, top cuisine, your eating buddy</span></span><span style="font-size:20px">›</span></button>` : ''}
     ${A.pending?`<div class="card" style="padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--mist);border:1.5px solid var(--hl)"><div style="display:flex;align-items:center;gap:12px">${thumb(P_(A.pending.place),44,10)}<div style="flex:1"><div class="bold">did you go to ${esc(A.pending.place)}?</div><div class="small">picked with ${esc(A.pending.who)}</div></div></div><div class="yn"><button class="btn beak" data-a="went:yes">yes, we went</button><button class="btn out" data-a="went:no">not yet</button></div></div>`:''}
@@ -340,13 +343,15 @@ V.home = () => {
       </div>
       <button class="newg" data-a="openStart">+ new group</button>
     </div>
-    ${DEMO?`<div class="sec" style="gap:4px"><div class="bold" style="font-size:17px">friends lately</div>
-      ${FEED.map(f=>`<div class="feed">${avatar(friend(f.who),36)}<div style="flex:1;font-size:15px">${esc(f.text)}</div><span class="small">${f.when}</span></div>`).join('')}
-    </div>`:''}
+    </div><div class="hcol">
     <div class="sec" style="gap:12px"><div class="bold" style="font-size:17px">recent picks</div>
       ${A.history.length?`<div class="card" style="padding:6px 14px;background:var(--mist)">`+A.history.slice(0,3).map((h,i)=>`<button style="display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:10px 0;${i?'border-top:1px solid var(--hl)':''}" data-a="info:${h.winner.id}">${thumb(h.winner,44,10)}<div style="flex:1;min-width:0"><div>${esc(h.winner.name)}</div><div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(h.people.filter(p=>p.id!=='me').map(p=>p.first).join(', '))}</div></div><span class="small">${h.date.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></button>`).join('')+`</div>`
       :`<div style="padding:16px;border-radius:16px;border:1.5px dashed var(--hl);color:var(--gray)">your picks will show up here.</div>`}
     </div>
+    ${DEMO?`<div class="sec" style="gap:4px"><div class="bold" style="font-size:17px">friends lately</div>
+      ${FEED.map(f=>`<div class="feed">${avatar(friend(f.who),36)}<div style="flex:1;font-size:15px">${esc(f.text)}</div><span class="small">${f.when}</span></div>`).join('')}
+    </div>`:''}
+    </div></div>
     <div style="align-self:center;margin-top:8px">${gooseImg(80,'','','homeGoose')}</div>
   </div></div>${tabBar('home')}</div>`;
 };
