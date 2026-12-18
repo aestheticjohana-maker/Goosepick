@@ -121,18 +121,10 @@ struct RevealView: View {
                     .gpText(.small)
                     .foregroundStyle(Theme.Colors.onPhoto.opacity(0.75))
 
-                HStack(spacing: Theme.Layout.gap) {
-                    Button("open in Maps") {
-                        if let url = Links.maps(for: place) { openURL(url) }
-                    }
-                    .buttonStyle(.beak)
-                    Button("call") {
-                        if let url = Links.call(place) { openURL(url) }
-                    }
-                    .buttonStyle(.outlineOnPhoto)
-                    .frame(width: 110)
-                    .disabled(place.phone == nil)
+                Button("open in Maps") {
+                    if let url = Links.maps(for: place) { openURL(url) }
                 }
+                .buttonStyle(.beak)
                 .padding(.top, 12)
 
                 Button {
