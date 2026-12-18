@@ -184,11 +184,12 @@ V.auth = () => {
   let body;
   if (au.step === 'contact') {
     body = `<h1 class="big">${su?'make an account':'welcome back'}</h1>
-      <div class="small" style="font-size:15px">we'll ${au.by==='phone'?'text':'email'} you a 6-digit code. no passwords.</div>
+      <div class="small" style="font-size:15px">${au.by==='phone'?"we'll text you a 6-digit code.":"we'll email you a sign-in link."} no passwords.${su?' or skip email: your account then lives on this phone only.':''}</div>
       ${acct.phoneOn?`<div class="chips">${chip('phone',au.by==='phone','by:phone')}${chip('email',au.by==='email','by:email')}</div>`:''}
       <input class="field" id="contact" ${au.by==='phone'?'type="tel" inputmode="tel" autocomplete="tel" placeholder="(555) 555-0123"':'type="email" inputmode="email" autocomplete="email" placeholder="you@school.edu"'} value="${esc(au.contact)}" autocapitalize="none">
       ${err}<div style="flex:1"></div>
-      <button class="btn beak" data-a="sendCode" ${contactOk(au)&&!au.busy?'':'disabled'}>${au.busy?'sending...':'send code'}</button>
+      <button class="btn beak" data-a="sendCode" ${contactOk(au)&&!au.busy?'':'disabled'}>${au.busy?'sending...':`send ${au.by==='email'?'email':'code'}`}</button>
+      ${su?`<button class="btn out" data-a="quickStart" ${au.busy?'disabled':''}>no email? just pick a username</button>`:''}
       <button class="small" data-a="auth:${su?'login':'signup'}" style="padding:6px">${su?'already have an account? <b style="color:var(--deep)">log in</b>':'new here? <b style="color:var(--deep)">sign up</b>'}</button>`;
   } else if (au.step === 'code') {
     const wait = Math.max(0, 60 - Math.floor((Date.now() - au.sentAt)/1000));
@@ -547,7 +548,7 @@ SH.profile = () => {
     <div class="card" style="padding:4px 14px;background:var(--mist);border:1.5px solid var(--hl)">${A.top.map((n,i)=>`<button data-a="info:${P_(n).id}" style="display:flex;align-items:center;gap:12px;width:100%;padding:9px 0;text-align:left;${i?'border-top:1px solid var(--hl)':''}"><span class="bold" style="width:20px;color:var(--deep)">${i+1}</span>${thumb(P_(n),34,9)}<span style="flex:1">${esc(n)}</span></button>`).join('')}</div></div>
   <button data-a="theme" style="display:flex;align-items:center;gap:12px;text-align:left;padding:4px 0" role="switch" aria-checked="${isDark()}"><div style="flex:1">dark mode</div><span class="tog ${isDark()?'on':''}"></span></button>
   ${acct.accounts?`<button class="btn out" data-a="editProfile">edit name or username</button>`:''}
-  <button class="btn out" data-a="logout">log out</button>
+  <button class="btn out" data-a="logout" ${A.outArm?'style="color:var(--deep)"':''}>${A.outArm?"tap again. you can't log back in without an email":'log out'}</button>
   ${acct.accounts?`<button class="small" data-a="deleteAccount" style="padding:6px;align-self:center;${A.delArm?'color:var(--deep);font-weight:700':''}">${A.delArm?'tap again to delete your account for good':'delete my account'}</button>`:''}</div></div></div>`;
 };
 SH.story = () => {
@@ -1007,6 +1008,7 @@ document.addEventListener('click', e => {
     case 'auth': A.auth = {mode:x, step:acct.accounts ? 'contact' : 'profile', by:acct.phoneOn ? 'phone' : 'email', contact:'', code:'', age:false, name:'', user:'', err:null, busy:false}; A.screen = 'auth'; render(); break;
     case 'sendCode': case 'resend': sendCode(); break;
     case 'verify': verifyCode(); break;
+    case 'quickStart': quickStart(); break;
     case 'editProfile': A.auth = {mode:'edit', step:'profile', age:true, name:A.user.first, user:A.user.user, err:null, busy:false}; A.sheet = null; A.screen = 'auth'; render(); break;
     case 'deleteAccount': if (!A.delArm) { A.delArm = true; keepScrollSheet(); later(() => { A.delArm = false; if (A.sheet === 'profile') keepScrollSheet(); }, 4000); break; }
       A.delArm = false; acct.deleteAccount().then(() => { forgetMe(); toast('your account is deleted'); }).catch(e => toast(e.message)); break;
@@ -1020,7 +1022,9 @@ document.addEventListener('click', e => {
       render(); break; }
     case 'finishSignup': finishProfile(); break;
     case 'profile': A.sheet = 'profile'; render(); break;
-    case 'logout': if (acct.accounts) acct.signOut(); forgetMe(); break;
+    case 'logout':
+      if (A.quick && !A.outArm) { A.outArm = true; keepScrollSheet(); later(() => { A.outArm = false; if (A.sheet === 'profile') keepScrollSheet(); }, 4000); break; }
+      A.outArm = false; if (acct.accounts) acct.signOut(); forgetMe(); break;
     case 'openStart': A.draft = defaults(); A.sheet = 'start'; render(); break;
     case 'closeSheet': A.sheet = null; A.detail = null; render(); break;
     case 'speed': newSession({...defaults(), minutes:5, deckSize:10, speed:true}); break;
@@ -1103,6 +1107,13 @@ async function linkSignedIn() {
   au.step = 'profile'; au.age = false; render();
 }
 setInterval(linkSignedIn, 3000);
+async function quickStart() {
+  const au = A.auth; if (au.busy) return;
+  au.busy = true; au.err = null; render();
+  try { const ses = await acct.quickStart(); MY_ID = ses.user.id; A.quick = true; au.step = 'profile'; au.age = false; }
+  catch (e) { au.err = e.message; }
+  au.busy = false; if (A.auth === au) render();
+}
 async function verifyCode() {
   const au = A.auth; if (au.busy) return;
   au.busy = true; au.err = null; render();
@@ -1131,7 +1142,7 @@ async function finishProfile() {
   au.busy = false; if (A.auth === au) render();
 }
 function forgetMe() {
-  endPick(false); A.cal = null; A.user = null; A.sheet = null; A.s = null;
+  endPick(false); A.cal = null; A.user = null; A.quick = false; A.sheet = null; A.s = null;
   if (acct.accounts) MY_ID = null;
   try { localStorage.removeItem('gp-state'); } catch (e) {}
   A.screen = 'welcome'; render();
@@ -1193,7 +1204,7 @@ else {
     let ses = null;
     try { ses = await acct.session(); } catch (e) {}
     if (!ses) { A.user = null; A.screen = 'welcome'; render(); return; }
-    MY_ID = ses.user.id;
+    MY_ID = ses.user.id; A.quick = acct.isQuick(ses);
     let prof = null;
     try { prof = await acct.loadProfile(MY_ID); }
     catch (e) { if (A.user && A.user.id === MY_ID) prof = A.user; } // offline: use what this phone remembers

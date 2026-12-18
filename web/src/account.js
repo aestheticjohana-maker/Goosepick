@@ -42,6 +42,13 @@ export async function verifyCode(by, contact, code) {
   if (error) throw new Error(friendly(error));
   return data.session;
 }
+// no email or phone: an account that lives on this device only (Supabase anonymous sign-in)
+export async function quickStart() {
+  const { data, error } = await db().auth.signInAnonymously();
+  if (error) throw new Error(friendly(error));
+  return data.session;
+}
+export const isQuick = ses => !!ses?.user?.is_anonymous;
 export async function signOut() { try { await db().auth.signOut(); } catch (e) { /* already out */ } }
 
 export async function loadProfile(id) {
