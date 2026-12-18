@@ -156,7 +156,8 @@ const themeBtn = () => `<button class="theme" data-a="theme" aria-label="switch 
   ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>light mode'
   : '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.5A8.5 8.5 0 019.5 3.5a8.5 8.5 0 1011 11z"/></svg>dark mode'}</button>`;
 const cloud = (x, y, w, o) => `<g opacity="${o}"><rect x="${x}" y="${y}" width="${w}" height="${w*.22}" rx="${w*.11}"/><circle cx="${x+w*.32}" cy="${y+w*.02}" r="${w*.17}"/><circle cx="${x+w*.58}" cy="${y-w*.02}" r="${w*.22}"/><circle cx="${x+w*.8}" cy="${y+w*.07}" r="${w*.13}"/></g>`;
-const scene = () => { const d = isDark(); return `<svg class="scene" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+const scene = () => sceneWide() + sceneTall();
+const sceneTall = () => { const d = isDark(); return `<svg class="scene tall" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
   <rect width="390" height="844" fill="var(--sky1)"/>
   ${d?`<circle cx="300" cy="250" r="34" fill="#F3EEE8" opacity=".92"/><circle cx="314" cy="240" r="30" fill="var(--sky1)" opacity=".9"/>`+[[40,120],[90,210],[200,150],[350,120],[250,330],[30,330],[150,290],[330,420],[70,450]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.6" fill="#F3EEE8" opacity=".8"/>`).join(''):''}
   <g fill="var(--cloud)">${cloud(230,268,150,d?.35:1)}${cloud(-40,300,170,d?.3:.95)}${cloud(260,420,150,d?.3:.95)}${cloud(-30,520,210,d?.25:.9)}</g>
@@ -166,15 +167,27 @@ const scene = () => { const d = isDark(); return `<svg class="scene" viewBox="0 
   <g stroke-width="2.6" stroke-linecap="round" fill="none">${[[34,744,1],[96,768,2],[300,738,1],[352,778,2],[190,792,1],[250,822,2],[60,818,1],[140,720,2],[330,710,1],[230,600,2],[90,630,2],[320,580,2]].map(([x,y,c])=>`<path stroke="var(--${c===1?'tuft':'tuft2'})" d="M${x-5} ${y} L${x-2} ${y-9} M${x} ${y} L${x} ${y-12} M${x+5} ${y} L${x+2} ${y-9}"/>`).join('')}</g>
   ${[[70,790],[318,756],[205,822],[150,760]].map(([x,y])=>`<g opacity="${d?.55:1}"><circle cx="${x}" cy="${y}" r="5.5" fill="#fff"/><circle cx="${x}" cy="${y}" r="2.2" fill="#F5C542"/></g>`).join('')}
 </svg>`; };
+const sceneWide = () => { const d = isDark(); const R = (n, f) => Array.from({length:n}, (_, i) => f(i));
+  const tufts = [[80,790,1],[200,840,2],[330,760,2],[470,820,1],[610,870,2],[760,780,1],[900,850,2],[1040,800,1],[1180,860,2],[1320,780,1],[1400,840,2],[140,720,2],[560,740,2],[980,730,2],[1260,700,2]];
+  return `<svg class="scene wide" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <rect width="1440" height="900" fill="var(--sky1)"/>
+  ${d?`<circle cx="1180" cy="150" r="40" fill="#F3EEE8" opacity=".92"/><circle cx="1198" cy="138" r="35" fill="var(--sky1)" opacity=".9"/>`+[[80,90],[220,200],[400,120],[560,60],[760,140],[900,70],[1040,220],[1300,90],[1380,260],[120,330],[620,300],[1240,380],[330,420],[860,380]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2" fill="#F3EEE8" opacity=".8"/>`).join(''):''}
+  <g fill="var(--cloud)">${cloud(90,170,230,d?.35:1)}${cloud(470,90,170,d?.3:.95)}${cloud(1000,250,240,d?.3:1)}${cloud(1260,120,150,d?.3:.9)}${cloud(-60,420,260,d?.25:.9)}${cloud(1180,460,230,d?.25:.9)}</g>
+  <path d="M-10 640 Q300 560 640 610 T1450 580 V900 H-10Z" fill="var(--h3)"/>
+  <path d="M-10 700 Q260 640 560 690 T1450 660 V900 H-10Z" fill="var(--h2)"/>
+  <path d="M-10 770 Q400 690 760 740 T1450 730 V900 H-10Z" fill="var(--h1)"/>
+  <g stroke-width="3" stroke-linecap="round" fill="none">${tufts.map(([x,y,c])=>`<path stroke="var(--${c===1?'tuft':'tuft2'})" d="M${x-6} ${y} L${x-2} ${y-11} M${x} ${y} L${x} ${y-14} M${x+6} ${y} L${x+2} ${y-11}"/>`).join('')}</g>
+  ${[[150,850],[420,880],[700,810],[980,870],[1240,830],[1360,880]].map(([x,y])=>`<g opacity="${d?.55:1}"><circle cx="${x}" cy="${y}" r="7" fill="#fff"/><circle cx="${x}" cy="${y}" r="2.8" fill="#F5C542"/></g>`).join('')}
+</svg>`; };
 V.welcome = () => `<div class="scr" style="animation:none">${scene()}
   <div style="position:absolute;top:44px;right:18px;z-index:2">${themeBtn()}</div>
-  <div style="position:relative;flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:90px 24px 28px">
-    <div style="flex:1"></div>
-    <div style="margin:0 auto 6px">${gooseImg(150,'wob','stroll')}</div>
+  <div class="wel" style="position:relative;flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:90px 24px 28px">
+    <div class="wel-top" style="flex:1"></div>
+    <div class="wel-goose" style="margin:0 auto 6px">${gooseImg(150,'wob','stroll')}</div>
     <h1 class="logo">GoosePick</h1>
-    <div style="margin-top:12px;color:var(--crayon);opacity:.78;max-width:260px">swipe on food spots with friends. only the ones everyone likes win.</div>
-    <div style="flex:1.3"></div>
-    <div style="width:100%;display:flex;flex-direction:column;gap:12px">
+    <div class="wel-tag" style="margin-top:12px;color:var(--crayon);opacity:.78;max-width:260px">swipe on food spots with friends. only the ones everyone likes win.</div>
+    <div class="wel-mid" style="flex:1.3"></div>
+    <div class="wel-btns" style="width:100%;display:flex;flex-direction:column;gap:12px">
       ${A.joinCode?`<div class="bold" style="background:var(--feather);border-radius:16px;padding:12px 14px">a friend invited you to a pick! ${acct.accounts?'sign up or log in':'make a quick profile'} to join.</div>`:''}
       ${acct.accounts ? `<button class="btn beak" data-a="auth:signup">sign up</button>
       <button class="btn" style="background:var(--feather)" data-a="auth:login">log in</button>`
