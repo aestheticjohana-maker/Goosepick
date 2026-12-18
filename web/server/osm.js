@@ -42,6 +42,8 @@ const miles = (a, b) => {
   const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 };
+// one card color per cuisine (6 palette fills, see PHOTO_FILLS in app.js), so a deck reads at a glance
+const CUISINE_FILL = { 'fast food': 0, pizza: 1, mexican: 2, asian: 3, dessert: 4, italian: 1, indian: 2, mediterranean: 5, breakfast: 4, american: 0 };
 const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 997; };
 
 function cuisineOf(t) {
@@ -86,7 +88,7 @@ export function toCard(el, origin) {
     about: [street ? 'on ' + t['addr:street'] : '', t.takeaway === 'yes' ? 'does takeout' : '', t.outdoor_seating === 'yes' ? 'outdoor seating' : '']
       .filter(Boolean).join(' · '),
     says: [], weekHours: week, photoRefs: [], photoBy: [],
-    photos: [hue(id)],
+    photos: [c.chip in CUISINE_FILL ? (CUISINE_FILL[c.chip] + .5) / 6 : hue(id)],
     // how much the map knows about it: used to put the better-known spots first
     plainCafe: t.amenity === 'cafe' && !c.chip,
     score: ['cuisine', 'opening_hours', 'website', 'phone', 'addr:street', 'brand', 'wikidata'].filter(k => t[k]).length,

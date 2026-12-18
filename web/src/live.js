@@ -30,9 +30,10 @@ const supabaseTransport = {
     if (error) throw error;
   },
   async getPick(id) {
-    const { data, error } = await db().from('picks').select('*').eq('id', id).maybeSingle();
+    // joining with the code is what lets you see a pick (see open_pick in schema.sql)
+    const { data, error } = await db().rpc('open_pick', { code: id });
     if (error) throw error;
-    return data;
+    return (data && data[0]) || null;
   },
   async post(id, ev) {
     const { error } = await db().from('pick_events').insert({ pick_id: id, actor: ev.actor, kind: ev.kind, data: ev.data || {} });

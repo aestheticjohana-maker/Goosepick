@@ -57,9 +57,9 @@ export async function loadProfile(id) {
   return data && { id: data.id, first: data.first_name, user: data.username };
 }
 export async function usernameFree(username, myId) {
-  const { data, error } = await db().from('profiles').select('id').eq('username', username).maybeSingle();
+  const { data, error } = await db().rpc('username_taken', { name: username });
   if (error) return true; // the save will catch it
-  return !data || data.id === myId;
+  return !data;
 }
 export async function saveProfile(id, first, username) {
   const { error } = await db().from('profiles').upsert({ id, first_name: first, username, age_ok: true, updated_at: new Date().toISOString() });
