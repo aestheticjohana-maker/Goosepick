@@ -165,3 +165,13 @@ details summary{cursor:pointer;color:var(--deep);font-weight:700}
   .cgrid{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:start}.cgrid>.card{margin-top:142px;max-height:calc(100dvh - 300px);overflow:auto}
   .hhead .btnrow{max-width:560px!important}
 }
+
+/* welcome on big, wide windows: everything grows with the window */
+@media(min-aspect-ratio:1/1) and (min-width:900px) and (min-height:560px){
+  #phone .wel{padding:6vh 24px 5vh!important}
+  .wel .wel-top{flex:.7!important}.wel .wel-mid{flex:.6!important}
+  .wel .wel-goose .gz{width:min(30vh,300px)!important;height:min(30vh,300px)!important}
+  .wel .logo{width:auto;white-space:nowrap;font-size:min(15vh,150px);-webkit-text-stroke:min(1.9vh,18px) #3A2A20;text-shadow:0 min(1vh,10px) 0 #3A2A20}
+  .wel .wel-tag{max-width:560px!important;font-size:min(3vh,26px);margin-top:2vh!important}
+  .wel .wel-btns{max-width:560px}.wel .wel-btns .btn{height:min(8vh,72px);font-size:min(2.6vh,22px)}
+}

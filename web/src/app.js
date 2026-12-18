@@ -181,13 +181,13 @@ const sceneWide = () => { const d = isDark(); const R = (n, f) => Array.from({le
 </svg>`; };
 V.welcome = () => `<div class="scr" style="animation:none">${scene()}
   <div style="position:absolute;top:44px;right:18px;z-index:2">${themeBtn()}</div>
-  <div style="position:relative;flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:90px 24px 28px">
-    <div style="flex:1"></div>
-    <div style="margin:0 auto 6px">${gooseImg(150,'wob','stroll')}</div>
+  <div class="wel" style="position:relative;flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:90px 24px 28px">
+    <div class="wel-top" style="flex:1"></div>
+    <div class="wel-goose" style="margin:0 auto 6px">${gooseImg(150,'wob','stroll')}</div>
     <h1 class="logo">GoosePick</h1>
-    <div style="margin-top:12px;color:var(--crayon);opacity:.78;max-width:260px">swipe on food spots with friends. only the ones everyone likes win.</div>
-    <div style="flex:1.3"></div>
-    <div style="width:100%;display:flex;flex-direction:column;gap:12px">
+    <div class="wel-tag" style="margin-top:12px;color:var(--crayon);opacity:.78;max-width:260px">swipe on food spots with friends. only the ones everyone likes win.</div>
+    <div class="wel-mid" style="flex:1.3"></div>
+    <div class="wel-btns" style="width:100%;display:flex;flex-direction:column;gap:12px">
       ${A.joinCode?`<div class="bold" style="background:var(--feather);border-radius:16px;padding:12px 14px">a friend invited you to a pick! ${acct.accounts?'sign up or log in':'make a quick profile'} to join.</div>`:''}
       ${acct.accounts ? `<button class="btn beak" data-a="auth:signup">sign up</button>
       <button class="btn" style="background:var(--feather)" data-a="auth:login">log in</button>`
