@@ -30,7 +30,10 @@ export async function session() {
 }
 export async function sendCode(by, contact) {
   const who = by === 'phone' ? { phone: toPhone(contact) } : { email: contact.trim().toLowerCase() };
-  const { error } = await db().auth.signInWithOtp({ ...who, options: { shouldCreateUser: true } });
+  // the email may hold a sign-in link instead of a code (Supabase's built-in email
+  // can't be changed without your own sender); the link brings people back here
+  const back = location.origin + location.pathname + location.search;
+  const { error } = await db().auth.signInWithOtp({ ...who, options: { shouldCreateUser: true, emailRedirectTo: back } });
   if (error) throw new Error(friendly(error));
 }
 export async function verifyCode(by, contact, code) {

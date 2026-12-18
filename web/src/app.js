@@ -192,8 +192,8 @@ V.auth = () => {
       <button class="small" data-a="auth:${su?'login':'signup'}" style="padding:6px">${su?'already have an account? <b style="color:var(--deep)">log in</b>':'new here? <b style="color:var(--deep)">sign up</b>'}</button>`;
   } else if (au.step === 'code') {
     const wait = Math.max(0, 60 - Math.floor((Date.now() - au.sentAt)/1000));
-    body = `<h1 class="big">enter the code</h1>
-      <div class="small" style="font-size:15px">we sent 6 digits to ${esc(au.contact)}.${au.by==='email'?' check spam too.':''}</div>
+    body = `<h1 class="big">${au.by==='email'?'check your email':'enter the code'}</h1>
+      <div class="small" style="font-size:15px">${au.by==='email'?`we emailed ${esc(au.contact)}. tap the sign-in link in it, or type the code if there is one. check spam too.`:`we sent 6 digits to ${esc(au.contact)}.`}</div>
       <input class="field code" id="code" inputmode="numeric" maxlength="6" placeholder="······" value="${esc(au.code)}" autocomplete="one-time-code">
       ${err}
       <button class="small" data-a="resend" ${wait?'disabled':''} style="padding:6px;align-self:flex-start" data-wait>${wait?`new code in ${wait}s`:'<b style="color:var(--deep)">send a new code</b>'}</button>
@@ -1091,6 +1091,18 @@ async function sendCode() {
   catch (e) { au.err = e.message; }
   au.busy = false; if (A.auth === au) render();
 }
+// signed in from the email's link (in another tab, or this one): carry on
+async function linkSignedIn() {
+  const au = A.auth;
+  if (A.screen !== 'auth' || au.step !== 'code' || au.busy) return;
+  let ses = null; try { ses = await acct.session(); } catch (e) {}
+  if (!ses || A.auth !== au || au.step !== 'code') return;
+  MY_ID = ses.user.id;
+  let prof = null; try { prof = await acct.loadProfile(MY_ID); } catch (e) {}
+  if (prof) { A.user = prof; save(); toast('welcome back, ' + prof.first); afterSignIn(); return; }
+  au.step = 'profile'; au.age = false; render();
+}
+setInterval(linkSignedIn, 3000);
 async function verifyCode() {
   const au = A.auth; if (au.busy) return;
   au.busy = true; au.err = null; render();
