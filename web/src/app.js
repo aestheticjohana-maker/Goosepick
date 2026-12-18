@@ -1244,6 +1244,13 @@ function load() {
       if (k.earned) A.earned = new Set(k.earned);
       (k.places || []).forEach(remember);
       A.history = (k.history || []).map(h => ({winner:placeById(h.winner), people:h.people, date:new Date(h.date)})).filter(h => h.winner);
+      if (!DEMO) { // clear sample data saved by older versions
+        A.groups = A.groups.filter(g => !['g-roomies','g-lunch'].includes(g.id));
+        if (A.pending && A.pending.place === 'Pho Real' && A.pending.who === 'roommates') A.pending = null;
+        const sampleTop = ['Seoul Bowl','Boba & Bao','Slice Society','Crust Fund','Halal Cart Co.'];
+        if (A.top.length === 5 && A.top.every((t, i) => t === sampleTop[i])) A.top = [];
+        if (!A.history.length) ['first','streak','snap'].forEach(x => A.earned.delete(x));
+      }
     }
   } catch (e) {}
   A.snaps = DEMO ? seedSnaps() : [];
