@@ -10,7 +10,8 @@ const OVERPASS = process.env.OSM_OVERPASS_URL ? [process.env.OSM_OVERPASS_URL] :
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
 const NOMINATIM = process.env.OSM_NOMINATIM_URL || 'https://nominatim.openstreetmap.org';
-const UA = 'GoosePick web app';
+// Overpass and Nominatim refuse requests whose User-Agent doesn't name the app, a version and a contact (406)
+const UA = 'GoosePick/1.0 (+https://goosepick.vercel.app)';
 const RADIUS = { walk: 1600, 'short drive': 8000, anywhere: 20000 };
 
 // OpenStreetMap cuisine words -> GoosePick chips
