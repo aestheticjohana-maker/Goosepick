@@ -12,7 +12,8 @@ const SERVERS = env.OSM_OVERPASS_URL ? [env.OSM_OVERPASS_URL] : [
   'https://overpass.kumi.systems/api/interpreter',
 ];
 // from phones, mail.ru answers most reliably; overpass-api.de often refuses browsers
-const OVERPASS = browser ? [SERVERS[1], SERVERS[0], SERVERS[2]].filter(Boolean) : SERVERS;
+// mail.ru sometimes answers 504 when busy; a second try a moment later usually works
+const OVERPASS = browser ? [SERVERS[1], SERVERS[1], SERVERS[0], SERVERS[2]].filter(Boolean) : [SERVERS[0], SERVERS[1], SERVERS[1], SERVERS[2]].filter(Boolean);
 const NOMINATIM = env.OSM_NOMINATIM_URL || 'https://nominatim.openstreetmap.org';
 // Overpass and Nominatim refuse requests whose User-Agent doesn't name the app, a version and a contact (406)
 const UA = 'GoosePick/1.0 (+https://goosepick.vercel.app)';
@@ -94,7 +95,8 @@ export function toCard(el, origin) {
 
 async function overpass(q) {
   let last = 'overpass'; const tried = [];
-  for (const url of OVERPASS) {
+  for (const [i, url] of OVERPASS.entries()) {
+    if (i && url === OVERPASS[i - 1]) await new Promise(r => setTimeout(r, 1500));
     try {
       const res = await fetch(url, {
         method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...(browser ? {} : { 'User-Agent': UA }) },
@@ -137,7 +139,7 @@ export async function findPlacesOSM(body) {
   const box = [origin.lat - dLat, origin.lng - dLng, origin.lat + dLat, origin.lng + dLng].map(n => n.toFixed(4)).join(',');
   const els = await overpass(`[out:json][timeout:25][bbox:${box}];
 (node["amenity"~"^(restaurant|fast_food|ice_cream|cafe)$"]["name"];way["amenity"~"^(restaurant|fast_food|ice_cream|cafe)$"]["name"];);
-out center tags qt 400;`);
+out center tags 500;`);
 
   const maxMiles = radius / 1609.34;
   let cards = els.map(el => toCard(el, origin))
