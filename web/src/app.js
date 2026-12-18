@@ -321,16 +321,21 @@ const backdrop = () => `<svg class="backdrop" viewBox="0 0 390 844" preserveAspe
   ${pod(30, 560, 8)}${pod(52, 590, 6)}
   <circle cx="200" cy="690" r="4" fill="var(--lav)"/><circle cx="250" cy="820" r="6" fill="var(--butter)"/><circle cx="150" cy="560" r="3" fill="var(--pink2)"/>
 </svg>`;
+const headSky = () => { const d = isDark(); return `<svg aria-hidden="true" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%">
+  ${d?[[80,60],[260,40],[420,90],[640,50],[820,80],[1000,40],[1130,100],[180,150],[960,170]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2" fill="#F3EEE8" opacity=".8"/>`).join('')+`<circle cx="1130" cy="140" r="26" fill="#F3EEE8" opacity=".92"/><circle cx="1141" cy="132" r="23" fill="var(--sky1)"/>`:''}
+  <g fill="var(--cloud)">${cloud(40,110,170,d?.35:1)}${cloud(300,30,110,d?.3:.9)}${cloud(900,80,150,d?.3:1)}${cloud(1040,220,130,d?.3:.9)}${cloud(-40,250,160,d?.25:.85)}</g>
+</svg>`; };
 V.home = () => {
   const meal = mealTime();
   return `<div class="scr wide" style="background:var(--feather)"><div class="scroll" style="position:relative;overflow-x:hidden"><div class="pad" style="display:flex;flex-direction:column;gap:28px;padding-bottom:110px">
-    <div class="hhead" style="position:relative;overflow:hidden;background:var(--mist);margin:0 -20px;padding:44px 20px 26px;border-radius:0 0 28px 28px;display:flex;flex-direction:column;gap:20px">
-    <div style="display:flex;justify-content:space-between;align-items:center">${themeBtn()}<button data-a="profile" aria-label="your profile">${avatar(A.user||ME,36)}</button></div>
-    <div style="display:flex;flex-direction:column;gap:16px">
-      ${meal?`<div class="small">${meal} time?</div>`:''}
+    <div class="hhead" style="position:relative;overflow:hidden;background:var(--sky1);margin:0 -20px;padding:44px 20px 34px;border-radius:0 0 28px 28px;display:flex;flex-direction:column;gap:20px">
+    ${headSky()}
+    <div style="position:relative;display:flex;justify-content:space-between;align-items:center">${themeBtn()}<button data-a="profile" aria-label="your profile">${avatar(A.user||ME,36)}</button></div>
+    <div style="position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px">
+      ${meal?`<div class="small" style="color:var(--crayon)">${meal} time?</div>`:''}
       <h1 class="big">where are we eating?</h1>
-      <div class="btnrow" style="display:flex;gap:12px"><button class="btn beak" data-a="openStart">start a pick</button><button class="btn out" style="width:130px;flex:none" data-a="speed">speed pick</button></div>
-      <button class="small" data-a="codeOpen" style="align-self:flex-start;padding:2px 0;font-size:14px">got a code from a friend? <b style="color:var(--deep)">join with a code</b></button>
+      <div class="btnrow" style="display:flex;gap:12px;width:100%;max-width:520px"><button class="btn beak" data-a="openStart">start a pick</button><button class="btn out" style="width:130px;flex:none" data-a="speed">speed pick</button></div>
+      <button class="small" data-a="codeOpen" style="padding:2px 0;font-size:14px;color:var(--crayon)">got a code from a friend? <b style="color:var(--deep)">join with a code</b></button>
     </div></div>
     <div class="hgrid"><div class="hcol">
     ${!standalone() && !A.installSeen?`<div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--mist);border:1.5px solid var(--hl)"><img src="/icons/icon-192.png" alt="" style="width:40px;height:40px;border-radius:10px"><button data-a="install" style="flex:1;text-align:left"><span class="bold" style="display:block">put GoosePick on your home screen</span><span class="small">opens like a real app. takes 5 seconds.</span></button><button data-a="installHide" aria-label="hide" style="padding:6px;color:var(--gray)">✕</button></div>`:''}
