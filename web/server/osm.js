@@ -3,12 +3,17 @@
 // Data © OpenStreetMap contributors, ODbL. The app shows that credit on every card.
 
 // the main Overpass server is often busy (502/504/429), so fall back to public mirrors
-const OVERPASS = process.env.OSM_OVERPASS_URL ? [process.env.OSM_OVERPASS_URL] : [
+// also runs in the browser (fallback when our server is blocked by the map servers)
+const browser = typeof window !== 'undefined';
+const env = (typeof process !== 'undefined' && process.env) || {};
+const SERVERS = env.OSM_OVERPASS_URL ? [env.OSM_OVERPASS_URL] : [
   'https://overpass-api.de/api/interpreter',          // blocks many cloud servers (Dec 2026)
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter', // answered from Vercel, a bit slow
   'https://overpass.kumi.systems/api/interpreter',
 ];
-const NOMINATIM = process.env.OSM_NOMINATIM_URL || 'https://nominatim.openstreetmap.org';
+// from phones, mail.ru answers most reliably; overpass-api.de often refuses browsers
+const OVERPASS = browser ? [SERVERS[1], SERVERS[0], SERVERS[2]].filter(Boolean) : SERVERS;
+const NOMINATIM = env.OSM_NOMINATIM_URL || 'https://nominatim.openstreetmap.org';
 // Overpass and Nominatim refuse requests whose User-Agent doesn't name the app, a version and a contact (406)
 const UA = 'GoosePick/1.0 (+https://goosepick.vercel.app)';
 const RADIUS = { walk: 1600, 'short drive': 8000, anywhere: 20000 };
@@ -92,7 +97,7 @@ async function overpass(q) {
   for (const url of OVERPASS) {
     try {
       const res = await fetch(url, {
-        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA },
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...(browser ? {} : { 'User-Agent': UA }) },
         body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(25000),
       });
       if (res.ok) return (await res.json()).elements || [];
@@ -103,7 +108,7 @@ async function overpass(q) {
 }
 async function geocode(text) {
   const u = `${NOMINATIM}/search?format=jsonv2&limit=1&q=${encodeURIComponent(text)}`;
-  const res = await fetch(u, { headers: { 'User-Agent': UA, 'Accept-Language': 'en' } });
+  const res = await fetch(u, { headers: browser ? {} : { 'User-Agent': UA, 'Accept-Language': 'en' } });
   if (!res.ok) { const e = new Error('nominatim ' + res.status); e.status = 502; throw e; }
   const [hit] = await res.json();
   if (!hit) { const e = new Error("couldn't find that place. try a city or address."); e.status = 404; e.show = true; throw e; }

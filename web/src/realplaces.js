@@ -30,6 +30,14 @@ export async function findReal(st, exclude) {
   const json = await res.json().catch(() => ({}));
   if (res.status === 401) throw new Error('sign in again to find spots.');
   if (json.error === 'message') throw new Error(json.message);
+  if (res.status === 502) {
+    // the free map servers sometimes block our server: ask them straight from this phone
+    try {
+      const { findPlacesOSM } = await import('../server/osm.js');
+      available = true;
+      return await findPlacesOSM({ ...where, distance: st.distance, cuisines: st.cuisines, dietary: st.dietary, exclude: [...exclude], size: st.deckSize });
+    } catch (e) { if (e.show) throw new Error(e.message); }
+  }
   if (!res.ok) throw new Error("couldn't load spots right now. try again in a bit.");
   available = true;
   return json.places || [];
