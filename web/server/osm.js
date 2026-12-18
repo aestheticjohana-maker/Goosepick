@@ -127,11 +127,16 @@ export async function findPlacesOSM(body) {
   const dietary = (Array.isArray(body.dietary) ? body.dietary : []).filter(d => DIETS[d]);
   const exclude = new Set(Array.isArray(body.exclude) ? body.exclude.slice(0, 300) : []);
 
-  const els = await overpass(`[out:json][timeout:25];
-nwr["amenity"~"^(restaurant|fast_food|ice_cream|cafe)$"]["name"](around:${radius},${origin.lat},${origin.lng});
-out center tags 250;`);
+  // a box is much quicker for Overpass than a circle; the circle is applied below
+  const dLat = radius / 111320, dLng = radius / (111320 * Math.max(0.2, Math.cos(origin.lat * Math.PI / 180)));
+  const box = [origin.lat - dLat, origin.lng - dLng, origin.lat + dLat, origin.lng + dLng].map(n => n.toFixed(4)).join(',');
+  const els = await overpass(`[out:json][timeout:25][bbox:${box}];
+(node["amenity"~"^(restaurant|fast_food|ice_cream|cafe)$"]["name"];way["amenity"~"^(restaurant|fast_food|ice_cream|cafe)$"]["name"];);
+out center tags qt 400;`);
 
+  const maxMiles = radius / 1609.34;
   let cards = els.map(el => toCard(el, origin))
+    .filter(c => c.miles == null || c.miles <= maxMiles)
     .filter(c => c.name && !c.plainCafe) // plain coffee shops aren't meals
     .filter(c => !cuisines.length || cuisines.includes(c.cuisine))
     .filter(c => dietary.every(d => c.diet.includes(d)));
