@@ -3,6 +3,7 @@ import { online, transport, connect, derive, rank, newCode } from './live.js';
 import * as acct from './account.js';
 import { findReal, photoSrc } from './realplaces.js';
 import { openNow } from './hours.js';
+import { priceList } from './prices.js';
 import { rude } from './badwords.js';
 
 {
@@ -82,12 +83,12 @@ let MY_ID = online ? null : (() => { try { let v = localStorage.getItem('gp-id')
 const DEMO = !acct.accounts;
 const A = {people:{}, installSeen:false, installEvt:null, cal:null, snaps:[], screen:'welcome', user:null, auth:null, history:[], groups:!DEMO?[]:[{id:'g-roomies',name:'roommates',members:['f-maya','f-priya','f-ava'],streak:4},{id:'g-lunch',name:'lunch crew',members:['f-jake','f-leo','f-sam','f-noah'],streak:2}],
   outfit:'none', earned:new Set(DEMO?['first','streak','snap']:[]), top:DEMO?['Seoul Bowl','Boba & Bao','Slice Society','Crust Fund','Halal Cart Co.']:[], pending:DEMO?{place:'Pho Real', who:'roommates'}:null, rank:null, wrap:0, cheered:false,
-  lastPrice:2, s:null, sheet:null, forceTie:false, menu:false};
+  lastPrices:[], s:null, sheet:null, forceTie:false, menu:false};
 let timers = [];
 const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
 const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
-const defaults = () => ({later:false, laterAt:'', where:'near', somewhere:'', distance:'short drive', maxPrice:A.lastPrice, minutes:10,
+const defaults = () => ({later:false, laterAt:'', where:'near', somewhere:'', distance:'short drive', prices:A.lastPrices.slice(), minutes:10,
   cuisines:[], dietary:[], showWho:false, deckSize:20, speed:false, more:false});
 
 /* ---------- small views ---------- */
@@ -600,12 +601,12 @@ SH.start = () => {
    ${row('when',`<div class="chips">${chip('now',!st.later,'d:later:0')}${chip('later',st.later,'d:later:1')}</div>${st.later?`<input class="field" type="datetime-local" id="laterAt" value="${esc(st.laterAt)}">`:''}`)}
    ${row('where',`<div class="chips">${chip('near me',st.where==='near','d:where:near')}${chip('somewhere else',st.where==='else','d:where:else')}</div>${st.where==='else'?`<input class="field" id="somewhere" placeholder="near campus, downtown, an address..." value="${esc(st.somewhere)}">`:`<div class="small">we only use this to find spots. friends never see where you are.</div>`}`)}
    ${row('how far',`<div class="chips">${['walk','short drive','anywhere'].map(d=>chip(d,st.distance===d,'d:distance:'+d)).join('')}</div>`)}
-   ${row('price',`<div class="chips">${[1,2,3,4].map(n=>chip('$'.repeat(n),st.maxPrice===n,'d:maxPrice:'+n)).join('')}</div>`)}
+   ${row('price (nothing picked = any)',`<div class="chips">${[1,2,3,4].map(n=>chip('$'.repeat(n),st.prices.includes(n),'dp:'+n)).join('')}</div>`)}
+   ${row('cuisine (nothing picked = everything)',`<div class="chips">${CUISINES.map(c=>chip(c,st.cuisines.includes(c),'dt:cuisines:'+c)).join('')}</div>`)}
+   ${row('dietary',`<div class="chips">${DIETS.map(c=>chip(c,st.dietary.includes(c),'dt:dietary:'+c)).join('')}</div>${st.dietary.length?`<div class="small">only spots marked ${esc(st.dietary.join(' + '))}. always double-check with them.</div>`:''}`)}
    ${row('time to swipe',`<div class="chips">${[5,10,30,60].map(n=>chip(n+' min',st.minutes===n,'d:minutes:'+n)).join('')}</div>`)}
    <button class="bold" data-a="d:more" style="display:flex;justify-content:space-between;align-items:center;padding:16px;border-radius:16px;background:var(--cream)">more<span style="display:inline-block;transition:transform .3s;transform:rotate(${st.more?180:0}deg)">⌄</span></button>
-   ${st.more?`${row('cuisine (nothing picked = everything)',`<div class="chips">${CUISINES.map(c=>chip(c,st.cuisines.includes(c),'dt:cuisines:'+c)).join('')}</div>`)}
-     ${row('dietary',`<div class="chips">${DIETS.map(c=>chip(c,st.dietary.includes(c),'dt:dietary:'+c)).join('')}</div>`)}
-     <button data-a="d:showWho" style="display:flex;align-items:center;gap:12px;text-align:left" role="switch" aria-checked="${st.showWho}"><div style="flex:1"><div>show who liked what</div><div class="small">${st.showWho?'names show after the reveal':'anonymous, like "4 of 5 liked this"'}</div></div><span class="tog ${st.showWho?'on':''}"></span></button>`:''}
+   ${st.more?`<button data-a="d:showWho" style="display:flex;align-items:center;gap:12px;text-align:left" role="switch" aria-checked="${st.showWho}"><div style="flex:1"><div>show who liked what</div><div class="small">${st.showWho?'names show after the reveal':'anonymous, like "4 of 5 liked this"'}</div></div><span class="tog ${st.showWho?'on':''}"></span></button>`:''}
   </div></div>
   <div class="pad" style="padding-top:12px;padding-bottom:22px"><button class="btn beak" data-a="invite">invite friends</button></div></div>`;
 };
@@ -719,9 +720,11 @@ function likeLine(r, voters, names) {
   if (n.length === 2) return `${n[0]} and ${n[1]}`;
   const o = n.length-2; return `${n[0]}, ${n[1]} and ${o} other${o===1?'':'s'}`;
 }
+// which $ levels a pick allows (older picks saved an "up to" number). empty = any
+const priceOk = (p, st) => { const ok = priceList(st); return !ok.length || !p.price || ok.includes(p.price); };
 function makeDeck(st, exclude=new Set()) {
   const max = {walk:1,'short drive':5,anywhere:1e9}[st.distance];
-  let list = PLACES.filter(p => p.miles <= max && p.price <= st.maxPrice && (!st.cuisines.length || st.cuisines.includes(p.cuisine)) && st.dietary.every(d=>p.diet.includes(d)) && !exclude.has(p.id));
+  let list = PLACES.filter(p => p.miles <= max && priceOk(p, st) && (!st.cuisines.length || st.cuisines.includes(p.cuisine)) && st.dietary.every(d=>p.diet.includes(d)) && !exclude.has(p.id));
   return shuffle(list).slice(0, st.deckSize);
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -745,7 +748,7 @@ function failPick(msg) { const s = A.s; if (!s) return; s.failMsg = msg; A.scree
 // host: make the pick, then wait for friends in the lobby
 async function newSession(st, preselect=[]) {
   endPick(false);
-  if (!st.speed) A.lastPrice = st.maxPrice;
+  if (!st.speed) A.lastPrices = priceList(st);
   const s = blankSession(st, true);
   A.s = s; A.screen = 'loading'; A.menu = false; render();
   let deck;
@@ -945,7 +948,7 @@ function undo() {
 async function reloadDeck(widen) {
   const s = A.s; if (!conn || s.dealing) return;
   const st = {...s.st};
-  if (widen) { st.distance = 'anywhere'; st.maxPrice = 4; st.cuisines = []; st.dietary = []; }
+  if (widen) { st.distance = 'anywhere'; st.prices = []; delete st.maxPrice; st.cuisines = []; st.dietary = []; }
   s.dealing = true; toast('dealing a new deck...');
   let d = [];
   try { d = await dealDeck(st, s.seen); if (!d.length) d = await dealDeck(st, new Set()); }
@@ -1120,8 +1123,9 @@ document.addEventListener('click', e => {
     case 'd': { const st = A.draft;
       if (x === 'later') { st.later = y === '1'; if (st.later && !st.laterAt) { const d = new Date(Date.now()+2*3600e3); d.setMinutes(0); st.laterAt = new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,16); } }
       else if (x === 'where') st.where = y; else if (x === 'distance') st.distance = y;
-      else if (x === 'maxPrice' || x === 'minutes') st[x] = +y; else st[x] = !st[x];
+      else if (x === 'minutes') st[x] = +y; else st[x] = !st[x];
       const sc = $('#over .scroll')?.scrollTop; render(); if (sc) $('#over .scroll').scrollTop = sc; break; }
+    case 'dp': { const arr = A.draft.prices, n = +x, i = arr.indexOf(n); i < 0 ? arr.push(n) : arr.splice(i,1); arr.sort(); const sc = $('#over .scroll').scrollTop; render(); $('#over .scroll').scrollTop = sc; break; }
     case 'dt': { const arr = A.draft[x], i = arr.indexOf(y); i < 0 ? arr.push(y) : arr.splice(i,1); const sc = $('#over .scroll').scrollTop; render(); $('#over .scroll').scrollTop = sc; break; }
     case 'invite': { const st = A.draft; A.sheet = null; newSession(st); break; }
     case 'close': if (s && s.S && conn) { if (s.host && s.S.phase === 'lobby') conn.post(MY_ID, 'cancel'); else if (s.S.phase !== 'results') conn.post(MY_ID, 'leave'); } endPick(); break;
@@ -1248,7 +1252,7 @@ paintThemeColor();
 
 /* ---------- saving on this phone ---------- */
 function save() {
-  const keep = {user:A.user, groups:A.groups, top:A.top, earned:[...A.earned], outfit:A.outfit, pending:A.pending, lastPrice:A.lastPrice, people:A.people,
+  const keep = {user:A.user, groups:A.groups, top:A.top, earned:[...A.earned], outfit:A.outfit, pending:A.pending, lastPrices:A.lastPrices, people:A.people,
     history:A.history.slice(0, 30).map(h => ({winner:h.winner.id, people:h.people, date:+h.date})), installSeen:A.installSeen, introSeen:!!A.introSeen,
     // real spots we still need (history, top list), without photo names since Google says those expire
     places:[...KNOWN.values()].filter(p => p.real && (A.history.some(h => h.winner.id === p.id) || A.top.includes(p.name) || A.pending?.place === p.name)).slice(0, 80).map(p => ({...p, photoRefs:[], photoBy:[]}))};
@@ -1263,7 +1267,7 @@ function load() {
     const k = JSON.parse(localStorage.getItem('gp-state') || 'null');
     if (k) {
       Object.assign(A, {user:k.user, groups:k.groups || A.groups, top:k.top || A.top, outfit:k.outfit || 'none', pending:k.pending ?? A.pending,
-        lastPrice:k.lastPrice || 2, people:k.people || {}, installSeen:!!k.installSeen, introSeen:!!k.introSeen});
+        lastPrices:Array.isArray(k.lastPrices) ? k.lastPrices : [], people:k.people || {}, installSeen:!!k.installSeen, introSeen:!!k.introSeen});
       if (k.earned) A.earned = new Set(k.earned);
       (k.places || []).forEach(remember);
       A.history = (k.history || []).map(h => ({winner:placeById(h.winner), people:h.people, date:new Date(h.date)})).filter(h => h.winner);

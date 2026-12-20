@@ -3,6 +3,8 @@
 // stays secret and the host's exact location never reaches anyone else:
 // friends only ever see "0.4 mi" style distances.
 
+import { priceList } from '../src/prices.js';
+
 const GOOGLE = process.env.GOOGLE_PLACES_BASE || 'https://places.googleapis.com/v1'; // override only for local tests
 
 // GoosePick cuisine chips -> Google place types
@@ -101,20 +103,24 @@ async function google(path, key, body) {
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const round = v => Math.round(v * 1000) / 1000; // ~100 m; we never need more than that
 
-// body: {lat, lng} or {where}, plus {distance, maxPrice, cuisines, dietary, now, exclude, size, tz}
+export const DIETS = ['vegetarian', 'vegan', 'halal', 'gluten-free'];
+
+// body: {lat, lng} or {where}, plus {distance, prices, cuisines, dietary, now, exclude, size, tz}
 export async function findPlaces(body, key) {
   TZ = typeof body.tz === 'string' && body.tz.length < 60 ? body.tz : 'UTC';
   try { new Date().toLocaleString('en-US', { timeZone: TZ }); } catch { TZ = 'UTC'; }
   const radius = RADIUS[body.distance] || RADIUS['short drive'];
   const cuisines = (Array.isArray(body.cuisines) ? body.cuisines : []).filter(c => CUISINE_TYPES[c]);
   const size = clamp(+body.size || 20, 5, 20);
-  const maxPrice = clamp(+body.maxPrice || 4, 1, 4);
+  const prices = priceList(body);
+  const diets = (Array.isArray(body.dietary) ? body.dietary : []).filter(d => DIETS.includes(d));
+  // Google has no "halal" or "gluten-free" field, so diet picks are a text search ("halal vegan pizza near ...")
+  const what = (diets.length ? diets.join(' ') + ' ' : '') + (cuisines.length === 1 ? cuisines[0] + ' food' : 'restaurants');
   const exclude = new Set(Array.isArray(body.exclude) ? body.exclude.slice(0, 200) : []);
   let raw, origin = null;
 
   if (typeof body.where === 'string' && body.where.trim()) {
     const q = body.where.trim().slice(0, 120);
-    const what = cuisines.length === 1 ? cuisines[0] + ' food' : 'restaurants';
     raw = await google('/places:searchText', key, {
       textQuery: `${what} near ${q}`, pageSize: 20, ...(body.now ? { openNow: true } : {}),
     });
@@ -125,6 +131,14 @@ export async function findPlaces(body, key) {
     const lat = +body.lat, lng = +body.lng;
     if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) { const e = new Error('need a location'); e.status = 400; throw e; }
     origin = { latitude: round(lat), longitude: round(lng) };
+  }
+  if (!raw && diets.length) {
+    const dLat = radius / 111320, dLng = radius / (111320 * Math.max(0.2, Math.cos(origin.latitude * Math.PI / 180)));
+    raw = await google('/places:searchText', key, {
+      textQuery: what, pageSize: 20, ...(body.now ? { openNow: true } : {}),
+      locationRestriction: { rectangle: { low: { latitude: origin.latitude - dLat, longitude: origin.longitude - dLng }, high: { latitude: origin.latitude + dLat, longitude: origin.longitude + dLng } } },
+    });
+  } else if (!raw) {
     const types = cuisines.length ? cuisines.flatMap(c => CUISINE_TYPES[c]) : ['restaurant', 'fast_food_restaurant', 'cafe', 'dessert_shop', 'bakery'];
     const ask = rank => google('/places:searchNearby', key, {
       includedTypes: [...new Set(types)].slice(0, 50), maxResultCount: 20, rankPreference: rank,
@@ -134,11 +148,11 @@ export async function findPlaces(body, key) {
     if (exclude.size && raw.every(p => exclude.has('g:' + p.id))) raw = await ask('POPULARITY');
   }
 
-  const veg = Array.isArray(body.dietary) && body.dietary.includes('vegetarian');
   let cards = raw.map(p => toCard(p, origin))
-    .filter(c => !c.price || c.price <= maxPrice)
-    .filter(c => !body.now || c.open)
-    .filter(c => !veg || c.diet.includes('vegetarian'));
+    .filter(c => !prices.length || !c.price || prices.includes(c.price)) // unknown price stays in
+    .filter(c => !body.now || c.open);
+  // the text search already matched the diet words, so the card says so
+  if (diets.length) cards.forEach(c => { c.diet = [...new Set([...c.diet, ...diets])]; });
   const fresh = cards.filter(c => !exclude.has(c.id));
   if (fresh.length) cards = fresh;
   return cards.slice(0, size);
