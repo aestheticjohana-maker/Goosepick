@@ -18,7 +18,10 @@ where it opens like a normal app.
   Near me (uses your location, rounded to about a block, only sent to our server) or "somewhere else" (type a place)
 - Start a pick (or speed pick) → share a link → signed-in friends join a lobby → everyone swipes the same deck with the same timer
 - Results are worked out the same way on every phone: most yes votes wins, ties go to "goose picks" or a rematch
-- Sample friends you can add to practice alone
+- Friends: add by username, they say yes, remove or block anytime. Profiles stay private
+- Saved groups ("roommates") on home: tap one to start a pick and invite everyone in it
+- In-app invites: the host invites friends from the lobby, and it pops up on their home screen
+- Sample friends you can add to practice alone (only when Supabase isn't set up)
 - Calendar food diary, wrapped, stickers, goose closet, top list (saved on the phone for now)
 - Add to home screen
 
@@ -27,7 +30,7 @@ in one browser; no Google key = OpenStreetMap.
 
 ## Not yet
 
-- Friends list and saved groups with real people, group chat, push notifications, story sharing
+- Group chat, push notifications (invites show inside the app only), add friends from contacts, story sharing
 - Calendar, stickers and top list are saved on the phone, not the account
 
 ## Put it online
@@ -38,6 +41,7 @@ You need 2 free accounts, no card. About 20 minutes.
 
 1. supabase.com → sign up (GitHub is easiest) → **New project** (name `goosepick`, make up a database password and save it, region closest to you, free plan).
 2. **SQL Editor → New query** → paste all of [`supabase/schema.sql`](supabase/schema.sql) → **Run**. (Already ran an older copy? Run the new one too. It updates safely.)
+   Then do the same with [`supabase/friends.sql`](supabase/friends.sql) (friends, saved groups, invites).
 3. **Authentication → Emails → Templates**: open **Magic link**, paste [`supabase/email-code.html`](supabase/email-code.html) as the body,
    subject `your GoosePick code: {{ .Token }}`, save. Do the same for **Confirm signup**. (This makes the email show a 6-digit code instead of a link.)
 4. **Authentication → URL Configuration → Site URL**: your Vercel address (step 3 below), once you have it.
@@ -88,3 +92,4 @@ Code map:
 - `src/styles.css`, `src/font.css` look and logo font (Grandstander, OFL)
 - `public/` app icons, manifest, service worker
 - `supabase/schema.sql` database tables and safety rules
+- `supabase/friends.sql` + `src/friends.js` friends, blocks, saved groups, in-app invites

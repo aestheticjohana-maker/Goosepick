@@ -4,6 +4,7 @@ import * as acct from './account.js';
 import { findReal, photoSrc } from './realplaces.js';
 import { openNow } from './hours.js';
 import { rude } from './badwords.js';
+import * as fr from './friends.js';
 
 {
 const $ = s => document.querySelector(s);
@@ -72,7 +73,10 @@ const FRIENDS = [['f-maya','Maya','mayaeats'],['f-jake','Jake','jakeb'],['f-priy
 const TASTES = {'f-maya':['mexican','asian','dessert'],'f-jake':['fast food','pizza','american'],'f-priya':['indian','asian','mediterranean'],
   'f-leo':['pizza','italian','mexican'],'f-sam':['american','breakfast','fast food'],'f-ava':['dessert','asian','italian'],
   'f-noah':['mexican','mediterranean','pizza'],'f-zoe':['asian','breakfast','dessert']};
-const friend = id => id === 'me' ? ME : FRIENDS.find(f => f.id === id) || A.people[id] || {id, first:'friend', user:''};
+const friend = id => id === 'me' ? ME : FRIENDS.find(f => f.id === id) || A.friends.find(f => f.id === id) || A.people[id] || {id, first:'friend', user:''};
+// people you can invite and put in groups: your real friends, or the sample friends in the demo
+const myFriends = () => DEMO ? FRIENDS : A.friends.filter(f => f.status === 'friends');
+const requests = () => DEMO ? [] : A.friends.filter(f => f.status === 'incoming');
 // who this phone is. made once, kept forever (real accounts come later)
 // who this person is: their account id when accounts are on, otherwise an id made once for this phone
 let MY_ID = online ? null : (() => { try { let v = localStorage.getItem('gp-id'); if (!v) { v = 'u-' + newCode(12); localStorage.setItem('gp-id', v); } return v; } catch (e) { return 'u-' + newCode(12); } })();
@@ -82,7 +86,8 @@ let MY_ID = online ? null : (() => { try { let v = localStorage.getItem('gp-id')
 const DEMO = !acct.accounts;
 const A = {people:{}, installSeen:false, installEvt:null, cal:null, snaps:[], screen:'welcome', user:null, auth:null, history:[], groups:!DEMO?[]:[{id:'g-roomies',name:'roommates',members:['f-maya','f-priya','f-ava'],streak:4},{id:'g-lunch',name:'lunch crew',members:['f-jake','f-leo','f-sam','f-noah'],streak:2}],
   outfit:'none', earned:new Set(DEMO?['first','streak','snap']:[]), top:DEMO?['Seoul Bowl','Boba & Bao','Slice Society','Crust Fund','Halal Cart Co.']:[], pending:DEMO?{place:'Pho Real', who:'roommates'}:null, rank:null, wrap:0, cheered:false,
-  lastPrice:2, s:null, sheet:null, forceTie:false, menu:false};
+  lastPrice:2, s:null, sheet:null, forceTie:false, menu:false,
+  friends:[], invites:[], fr:{name:'', msg:null, busy:false}, gdraft:null};
 let timers = [];
 const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
 const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
@@ -241,7 +246,8 @@ const dayKey = d => `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const tabBar = on => `<nav class="tabbar" aria-label="tabs">
   <button class="${on==='home'?'on':''}" data-a="tab:home"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 2v8a2 2 0 002 2h0a2 2 0 002-2V2M9 12v10M17 22V2c-2.5 1-4 3.5-4 7v4h4"/></svg>pick</button>
-  <button class="${on==='calendar'?'on':''}" data-a="tab:calendar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="4.5" width="18" height="17" rx="4"/><path d="M3 10h18M8 2.5v4M16 2.5v4"/></svg>calendar</button></nav>`;
+  <button class="${on==='calendar'?'on':''}" data-a="tab:calendar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="4.5" width="18" height="17" rx="4"/><path d="M3 10h18M8 2.5v4M16 2.5v4"/></svg>calendar</button>
+  <button class="${on==='friends'?'on':''}" data-a="tab:friends" style="position:relative"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.6"/><path d="M2.5 20.5c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6"/><path d="M15.5 4.6a3.4 3.4 0 010 6.6M18 15.2c2 .7 3.2 2.5 3.5 5.3"/></svg>friends${requests().length?`<span class="badge" aria-label="${requests().length} friend requests">${requests().length}</span>`:''}</button></nav>`;
 function seedSnaps() {
   const at = (off, h, m) => { const d = new Date(); d.setDate(d.getDate()+off); d.setHours(h, m, 0, 0); return d; };
   const P = n => PLACES.find(p => p.name === n);
@@ -354,12 +360,13 @@ V.home = () => {
     ${!standalone() && !A.installSeen?`<div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--mist);border:1.5px solid var(--hl)"><img src="/icons/icon-192.png" alt="" style="width:40px;height:40px;border-radius:10px"><button data-a="install" style="flex:1;text-align:left"><span class="bold" style="display:block">put GoosePick on your home screen</span><span class="small">opens like a real app. takes 5 seconds.</span></button><button data-a="installHide" aria-label="hide" style="padding:6px;color:var(--gray)">✕</button></div>`:''}
     ${DEMO || A.history.length >= 3 ? `<button class="wrapc" data-a="wrapped"><span style="font-size:30px">🎁</span><span style="flex:1"><span class="bold" style="display:block">your 2026 GoosePick wrapped</span><span style="font-size:13px;opacity:.75">top spots, top cuisine, your eating buddy</span></span><span style="font-size:20px">›</span></button>` : ''}
     ${A.pending?`<div class="card" style="padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--mist);border:1.5px solid var(--hl)"><div style="display:flex;align-items:center;gap:12px">${thumb(P_(A.pending.place),44,10)}<div style="flex:1"><div class="bold">did you go to ${esc(A.pending.place)}?</div><div class="small">picked with ${esc(A.pending.who)}</div></div></div><div class="yn"><button class="btn beak" data-a="went:yes">yes, we went</button><button class="btn out" data-a="went:no">not yet</button></div></div>`:''}
+    ${inviteCards()}
     <div class="sec" style="gap:12px"><div class="bold" style="font-size:17px">your groups</div>
-      ${A.groups.length ? '' : `<div style="padding:16px;border-radius:16px;border:1.5px dashed var(--hl);color:var(--gray)">no groups yet. start a pick with friends, then save them as a group at the end.</div>`}
+      ${A.groups.length ? '' : `<div style="padding:16px;border-radius:16px;border:1.5px dashed var(--hl);color:var(--gray)">${myFriends().length ? 'no groups yet. save your roommates or lunch crew and start a pick in one tap.' : 'add your friends first, then save them as groups like "roommates" or "lunch crew".'}</div>`}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-      ${A.groups.map((g,i)=>{const ms=g.members.map(friend);return `<button class="gcard" style="background:var(${i%2?'--creamsicle':'--skyp'})" data-a="group:${g.id}" aria-label="start a pick with ${esc(g.name)}">${stack(ms,40)}<div style="flex:1"></div><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%"><span class="bold" style="font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(g.name)}</span>${g.streak?`<span class="streak" aria-label="${g.streak} week streak">🔥 ${g.streak}</span>`:''}</div><div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%">${esc(ms.map(f=>f.first).join(', '))}</div></button>`}).join('')}
+      ${A.groups.map((g,i)=>{const ms=groupPeople(g);return `<div style="position:relative"><button class="gcard" style="background:var(${i%2?'--creamsicle':'--skyp'});width:100%" data-a="group:${g.id}" aria-label="start a pick with ${esc(g.name)}">${ms.length?stack(ms,40):'<span style="font-size:30px">🪿</span>'}<div style="flex:1"></div><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%"><span class="bold" style="font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(g.name)}</span>${g.streak?`<span class="streak" aria-label="${g.streak} week streak">🔥 ${g.streak}</span>`:''}</div><div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%">${ms.length?esc(ms.map(f=>f.first).join(', ')):'nobody left. tap ✎ to add friends'}</div></button><button class="gedit" data-a="editGroup:${g.id}" aria-label="edit ${esc(g.name)}">✎</button></div>`}).join('')}
       </div>
-      <button class="newg" data-a="openStart">+ new group</button>
+      <button class="newg" data-a="newGroup">+ new group</button>
     </div>
     </div><div class="hcol">
     <div class="sec" style="gap:12px"><div class="bold" style="font-size:17px">recent picks</div>
@@ -448,12 +455,12 @@ V.invite = () => {
      <h1 class="big" style="padding-top:12px">who's eating?</h1>
      <div class="sec" style="gap:12px"><div style="display:flex;gap:10px">${circles}</div><div class="small" style="font-variant-numeric:tabular-nums">${line}</div></div>
      ${shareCard()}
-     <div class="sec" style="gap:4px"><div class="small">no one around? practice with sample friends. they swipe on their own.</div>
+     ${DEMO?`<div class="sec" style="gap:4px"><div class="small">no one around? practice with sample friends. they swipe on their own.</div>
      ${botGroups.length?`<div class="chips" style="padding:6px 0">${botGroups.map(g=>chip(g.name,g.members.every(m=>s.invited.has(m)||others.some(o=>o.id===m)),'invgroup:'+g.id)).join('')}</div>`:''}
      ${FRIENDS.map(f=>{const p=others.find(o=>o.id===f.id); const st=p?'in':s.invited.has(f.id)?'inv':'no';
        return `<button style="display:flex;align-items:center;gap:12px;padding:8px 0;text-align:left" data-a="toggle:${f.id}">${avatar(f,40)}<div style="flex:1"><div>${f.first}</div><div class="small">@${f.user} · sample</div></div>
        ${st==='no'?'<span class="bold" style="color:var(--deep)">add</span>':st==='inv'?'<span class="small">joining...</span>':'<span style="font-size:13px;background:var(--creamsicle);padding:5px 10px;border-radius:99px" class="pop">✓ in</span>'}</button>`}).join('')}
-     </div></div></div>
+     </div>`:inviteFriendsBox(s)}</div></div>
    <div class="pad" style="padding-top:12px;padding-bottom:20px;display:flex;flex-direction:column;gap:8px;align-items:center">
      <button class="btn beak" data-a="startSwiping" ${can?'':'disabled'}>start swiping</button>
      <div class="small">${can?`the ${s.st.minutes} min timer starts when you tap. no one can join after.`:'unlocks once a friend joins'}</div></div>
@@ -560,6 +567,71 @@ V.reveal = () => {
 
 /* ---------- sheets ---------- */
 const SH = {};
+/* ---------- friends and saved groups ---------- */
+// group members you're still friends with (people you removed or blocked drop out)
+const groupPeople = g => g.members.map(id => myFriends().find(f => f.id === id)).filter(Boolean);
+const inviteCards = () => A.invites.length ? `<div class="sec" style="gap:10px">${A.invites.map(iv => `<div class="card pop" style="padding:14px;display:flex;align-items:center;gap:12px;background:var(--creamsicle)">${avatar(iv.from,44)}<div style="flex:1;min-width:0"><div class="bold">${esc(iv.from.first)} invited you to a pick</div><div class="small">@${esc(iv.from.user)} · ${relDate(iv.at)}</div></div><button class="btn beak" style="height:42px;width:auto;padding:0 18px;flex:none" data-a="joinInvite:${esc(iv.pick)}">join</button><button data-a="dismissInvite:${esc(iv.pick)}" aria-label="no thanks" style="padding:6px;color:var(--crayon);opacity:.7">✕</button></div>`).join('')}</div>` : '';
+const personRow = (f, right, i) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;${i?'border-top:1px solid var(--hl)':''}">${avatar(f,42)}<div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(f.first)}</div><div class="small">@${esc(f.user)}</div></div>${right}</div>`;
+const miniBtn = (label, act, main) => `<button class="${main?'btn beak':'chip'}" style="${main?'height:38px;width:auto;padding:0 16px;flex:none;font-size:15px':'flex:none'}" data-a="${act}">${label}</button>`;
+V.friends = () => {
+  const F = A.fr, list = myFriends(), inc = requests(), out = DEMO ? [] : A.friends.filter(f => f.status === 'outgoing'), blocked = DEMO ? [] : A.friends.filter(f => f.status === 'blocked');
+  const box = (title, rows, extra='') => `<div class="sec" style="gap:8px"><div class="bold" style="font-size:17px">${title}</div>${extra}<div class="card" style="padding:2px 14px;background:var(--mist);border:1.5px solid var(--hl)">${rows}</div></div>`;
+  return `<div class="scr wide" style="background:var(--feather)"><div class="scroll"><div class="pad" style="display:flex;flex-direction:column;gap:26px;padding-top:52px;padding-bottom:110px;max-width:640px;margin:0 auto;width:100%">
+    <h1 class="big">friends</h1>
+    ${DEMO ? `<div class="small" style="font-size:15px">these are sample friends for trying GoosePick alone. with real accounts you add friends by their username.</div>` : `
+    <form id="addFriend" class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px;background:var(--mist);border:1.5px solid var(--hl)">
+      <label class="bold" for="frName">add a friend</label>
+      <div style="display:flex;gap:10px"><input class="field" id="frName" placeholder="their username" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(F.name)}" style="background:var(--feather)"><button class="btn beak" type="submit" style="width:90px;flex:none" ${F.name.length>=3&&!F.busy?'':'disabled'}>${F.busy?'...':'add'}</button></div>
+      ${F.msg?`<div class="small" role="status" style="font-weight:700;color:${F.msg.ok?'var(--crayon)':'var(--deep)'}">${esc(F.msg.text)}</div>`:''}
+      <div class="small">your username is <b>@${esc(A.user?.user||'')}</b>. friends add you with it. <button type="button" data-a="shareMe" style="color:var(--deep);font-weight:700">share it</button></div>
+    </form>`}
+    ${inc.length ? box(`friend requests · ${inc.length}`, inc.map((f,i)=>personRow(f, `<div style="display:flex;gap:6px">${miniBtn('accept','frYes:'+f.id,true)}${miniBtn('no','frNo:'+f.id)}</div>`, i)).join('')) : ''}
+    ${box(`your friends${list.length?` · ${list.length}`:''}`, list.length ? list.map((f,i)=>personRow(f, DEMO?'<span class="small">sample</span>':`<button data-a="frMenu:${f.id}" aria-label="options for ${esc(f.first)}" style="width:40px;height:36px;color:var(--crayon)">•••</button>`, i)).join('') : `<div style="padding:14px 0;color:var(--gray)">no friends yet. ask for their username, or share yours.</div>`)}
+    ${out.length ? box('waiting for them to say yes', out.map((f,i)=>personRow(f, miniBtn('cancel','frCancel:'+f.id), i)).join('')) : ''}
+    ${blocked.length ? `<details class="sec"><summary>blocked · ${blocked.length}</summary><div class="card" style="padding:2px 14px;margin-top:8px;background:var(--mist);border:1.5px solid var(--hl)">${blocked.map((f,i)=>personRow(f, miniBtn('unblock','frUnblock:'+f.id), i)).join('')}</div></details>` : ''}
+    <div class="small" style="text-align:center">profiles are private. only friends can invite you or see your name.</div>
+  </div></div>${tabBar('friends')}</div>`;
+};
+SH.friend = () => {
+  const f = A.friends.find(x => x.id === A.frSel); if (!f) return '';
+  const inGroups = A.groups.filter(g => g.members.includes(f.id)).map(g => g.name);
+  return `<div class="dim" data-a="closeSheet"></div><div class="sheet" style="height:auto"><div class="grab"></div>
+  <div class="pad" style="display:flex;flex-direction:column;gap:12px;padding-top:22px;padding-bottom:26px">
+   <div style="display:flex;align-items:center;gap:14px">${avatar(f,56)}<div><div class="bold" style="font-size:19px">${esc(f.first)}</div><div class="small">@${esc(f.user)}${inGroups.length?` · in ${esc(inGroups.join(', '))}`:''}</div></div></div>
+   <button class="btn beak" data-a="pickWith:${f.id}">start a pick with ${esc(f.first)}</button>
+   <button class="btn out" data-a="frRemove:${f.id}" ${A.frArm==='rm'?'style="color:var(--deep)"':''}>${A.frArm==='rm'?'tap again to remove':'remove friend'}</button>
+   <button class="small" data-a="frBlock:${f.id}" style="padding:8px;align-self:center;${A.frArm==='block'?'color:var(--deep);font-weight:700':''}">${A.frArm==='block'?`tap again. ${esc(f.first)} won't be able to find or invite you`:'block'}</button>
+  </div></div>`;
+};
+SH.group = () => {
+  const d = A.gdraft, list = myFriends();
+  return `<div class="dim" data-a="closeSheet"></div><div class="sheet" style="height:86%"><div class="grab"></div>
+  <form id="groupForm" style="display:flex;flex-direction:column;flex:1;min-height:0">
+  <div class="scroll"><div class="pad" style="display:flex;flex-direction:column;gap:20px;padding-top:20px;padding-bottom:16px">
+   <h2 class="title">${d.id?'edit group':'new group'}</h2>
+   <input class="field" id="gName" maxlength="30" placeholder="roommates, lunch crew..." autocomplete="off" value="${esc(d.name)}">
+   <div class="sec" style="gap:4px"><div class="small">who's in it? ${d.members.size?`· ${d.members.size} picked`:''}</div>
+   ${list.length ? list.map((f,i)=>{const on=d.members.has(f.id);return `<button type="button" data-a="gToggle:${f.id}" aria-pressed="${on}" style="display:flex;align-items:center;gap:12px;padding:8px 0;text-align:left;${i?'border-top:1px solid var(--hl)':''}">${avatar(f,40)}<div style="flex:1"><div>${esc(f.first)}</div><div class="small">@${esc(f.user)}</div></div><span class="gcheck ${on?'on':''}">${on?'✓':''}</span></button>`}).join('')
+     : `<div style="padding:14px 0;color:var(--gray)">groups are made of friends. add some first.</div><button type="button" class="btn out" data-a="tab:friends">add friends</button>`}
+   </div>
+   ${d.err?`<div class="small" role="alert" style="color:var(--deep);font-weight:700">${esc(d.err)}</div>`:''}
+   ${d.id?`<button type="button" class="small" data-a="gDelete" style="padding:6px;align-self:center;${d.delArm?'color:var(--deep);font-weight:700':''}">${d.delArm?'tap again to delete this group':'delete group'}</button>`:''}
+  </div></div>
+  <div class="pad" style="padding-top:12px;padding-bottom:22px"><button class="btn beak" type="submit" ${d.name.trim()&&d.members.size&&!d.busy?'':'disabled'}>${d.busy?'saving...':d.id?'save':'save group'}</button></div>
+  </form></div>`;
+};
+// the "invite friends" part of the host's lobby (real accounts)
+const inviteFriendsBox = s => {
+  const list = myFriends(), others = others_(s);
+  if (!list.length) return `<div class="sec" style="gap:6px"><div class="bold">invite from GoosePick</div><div class="small">add friends on the friends tab and you can invite them right here next time.</div></div>`;
+  const st = f => others.some(o => o.id === f.id) ? 'in' : s.invited.has(f.id) ? 'inv' : 'no';
+  const groups = A.groups.filter(g => groupPeople(g).length);
+  return `<div class="sec" style="gap:6px"><div class="bold">invite friends</div><div class="small">they get it on their GoosePick home screen.</div>
+   ${groups.length?`<div class="chips" style="padding:6px 0">${groups.map(g=>chip(g.name, groupPeople(g).every(f=>st(f)!=='no'), 'invRealGroup:'+g.id)).join('')}</div>`:''}
+   ${list.map(f=>{const x=st(f);return `<button style="display:flex;align-items:center;gap:12px;padding:8px 0;text-align:left" data-a="invReal:${f.id}" ${x==='no'?'':'aria-disabled="true"'}>${avatar(f,40)}<div style="flex:1"><div>${esc(f.first)}</div><div class="small">@${esc(f.user)}</div></div>
+     ${x==='no'?'<span class="bold" style="color:var(--deep)">invite</span>':x==='inv'?'<span class="small">invited</span>':'<span style="font-size:13px;background:var(--creamsicle);padding:5px 10px;border-radius:99px" class="pop">✓ in</span>'}</button>`}).join('')}</div>`;
+};
+
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); A.installEvt = e; });
@@ -695,6 +767,7 @@ SH.backups = () => {
    <div class="scroll"><div class="pad" style="display:flex;flex-direction:column;gap:14px;padding-top:20px;padding-bottom:28px">
    ${r.backups.length?`<h2 class="title">backups</h2>${r.backups.map(b=>`<button data-a="info:${b.p.id}" style="display:flex;gap:12px;align-items:center;text-align:left">${thumb(b.p,52,12)}<div style="flex:1"><div>${esc(b.p.name)}</div><div class="small">${esc(likeLine(b,r.voters,s.st.showWho))}</div></div><span style="color:var(--deep);font-weight:700">›</span></button>`).join('')}`:''}
    <div class="sec" style="padding-top:16px"><div class="bold">save this group?</div>
+   ${s.saveMsg?`<div class="small" role="status">${esc(s.saveMsg)}</div>`:''}
    ${s.saved?`<div class="small">saved. it'll show up first next time.</div>`:`<form id="saveForm" style="display:flex;gap:10px;align-items:center"><input class="field" id="groupName" placeholder="roommates, lunch crew..." style="background:var(--feather);padding:12px;border-radius:12px" autocomplete="off"><button class="bold" style="color:var(--deep)">save</button></form>`}</div>
    </div></div></div>`;
 };
@@ -760,7 +833,8 @@ async function newSession(st, preselect=[]) {
   if (A.s !== s) return;
   openPick(row);
   conn.post(MY_ID, 'join', {first:A.user.first, user:A.user.user});
-  preselect.filter(id => FRIENDS.some(f=>f.id===id)).forEach(id => inviteBot(id, true));
+  if (DEMO) preselect.filter(id => FRIENDS.some(f=>f.id===id)).forEach(id => inviteBot(id, true));
+  else inviteReal(preselect);
 }
 // friend: opened a link
 async function joinPick(code, resuming) {
@@ -970,7 +1044,7 @@ function keepScroll() { const sc = $('#over .scroll')?.scrollTop; render(); if (
 function openSnap(date) { const t = new Date(), iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   A.draftSnap = {photo:null, what:'', place:'', with:[], date:date || iso(t), max:iso(t)}; A.sheet = 'snap'; render(); }
 function keepScrollSheet() { const sc = $('#over .scroll')?.scrollTop || 0, cl = $('#closet')?.scrollLeft || 0; render(); const e = $('#over .scroll'); if (e) e.scrollTop = sc; const c = $('#closet'); if (c) c.scrollLeft = cl; }
-function goHome() { conn?.close(); conn = null; clearTimers(); A.s = null; A.sheet = null; A.menu = false; A.screen = 'home'; render(); }
+function goHome() { conn?.close(); conn = null; clearTimers(); A.s = null; A.sheet = null; A.menu = false; A.screen = 'home'; render();  refreshSocial(); }
 function buzz() { try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
 
 /* ---------- render ---------- */
@@ -980,8 +1054,13 @@ function render() {
   if (A.screen === 'swipe') bindCard();
   clearInterval(A.sniffT); if (A.screen === 'loading') { let k = 0; A.sniffT = setInterval(() => { const e = $('#sniff'); if (!e) return clearInterval(A.sniffT); e.textContent = SNIFF[++k % SNIFF.length]; }, 2200); }
   if (A.screen === 'home' && !A.cheered && !A.sheet) { A.cheered = true; setTimeout(() => { const g = $('#homeGoose'); if (g) { gooseDo(g, 'honk', DEMO ? '4 weeks with roommates!' : (A.history.length ? 'honk! hungry again?' : 'honk! start your first pick')); const b = g.querySelector('.bub'); clearTimeout(g.bt); g.bt = setTimeout(() => b.classList.remove('on'), 2600); } }, 700); }
-  if (A.sheet === 'backups') { const f = $('#saveForm'); f && f.addEventListener('submit', e => { e.preventDefault(); const n = $('#groupName').value.trim(); if (!n) return;
-    const ids = A.s.parts.filter(p=>!p.me&&!p.left).map(p=>p.f.id); if (ids.length) A.groups.unshift({id:'g'+Date.now(),name:n,members:ids}); A.s.saved = true; render(); }); }
+  if (A.sheet === 'backups') { const f = $('#saveForm'); f && f.addEventListener('submit', e => { e.preventDefault(); const n = $('#groupName').value.trim(); if (n) saveFromPick(n); }); }
+  if (A.sheet === 'group') { const d = A.gdraft, f = $('#groupForm'), i = $('#gName');
+    i.addEventListener('input', e => { d.name = e.target.value; f.querySelector('[type=submit]').disabled = !(d.name.trim() && d.members.size) || d.busy; });
+    f.addEventListener('submit', e => { e.preventDefault(); saveGroupDraft(); }); }
+  if (A.screen === 'friends' && !DEMO) { const f = $('#addFriend'), i = $('#frName');
+    i.addEventListener('input', e => { const v = e.target.value.toLowerCase().replace(/^@/, '').replace(/[^a-z0-9._]/g, '').slice(0, 20); e.target.value = v; A.fr.name = v; f.querySelector('[type=submit]').disabled = v.length < 3 || A.fr.busy; });
+    f.addEventListener('submit', e => { e.preventDefault(); addFriend(); }); }
   if (A.sheet === 'code') { const f = $('#codeForm'), i = $('#pickCode');
     i.addEventListener('input', e => { const v = e.target.value.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,6); e.target.value = v.toUpperCase(); A.codeIn = v; A.codeErr = null; f.querySelector('[type=submit]').disabled = v.length !== 6; });
     if (matchMedia('(pointer:fine)').matches) i.focus();
@@ -1070,7 +1149,7 @@ document.addEventListener('click', e => {
   if (A.menu && a !== 'leave' && a !== 'menu') { A.menu = false; render(); if (a !== 'undo') return; }
   switch (a) {
     case 'info': A.detail = x; A.sheet = 'details'; render(); break;
-    case 'tab': if (x === 'calendar') { if (!A.cal) { const t = new Date(); A.cal = {y:t.getFullYear(), m:t.getMonth(), view:'me', sel:null}; } A.screen = 'calendar'; } else A.screen = 'home'; render(); break;
+    case 'tab': if (x === 'friends') { A.screen = 'friends'; A.fr.msg = null; render(); refreshSocial(); break; } if (x === 'calendar') { if (!A.cal) { const t = new Date(); A.cal = {y:t.getFullYear(), m:t.getMonth(), view:'me', sel:null}; } A.screen = 'calendar'; } else A.screen = 'home'; render(); break;
     case 'month': { const c = A.cal, d = new Date(c.y, c.m + +x, 1); c.y = d.getFullYear(); c.m = d.getMonth(); c.sel = null; render(); break; }
     case 'calview': A.cal.view = x; A.cal.sel = null; render(); break;
     case 'clearSel': A.cal.sel = null; render(); break;
@@ -1114,7 +1193,25 @@ document.addEventListener('click', e => {
     case 'introDone': A.introSeen = true; A.introStep = 0; A.sheet = null; save(); render(); break;
     case 'codeOpen': A.codeIn = ''; A.codeErr = null; A.sheet = 'code'; render(); break;
     case 'speed': newSession({...defaults(), minutes:5, deckSize:10, speed:true}); break;
-    case 'group': newSession(defaults(), A.groups.find(g=>g.id===x).members); break;
+    case 'group': { const g = A.groups.find(g=>g.id===x); if (!g) break; const ids = groupPeople(g).map(f=>f.id);
+      if (!ids.length) { openGroup(g); break; } newSession(defaults(), ids); break; }
+    case 'newGroup': openGroup(null); break;
+    case 'editGroup': openGroup(A.groups.find(g=>g.id===x)); break;
+    case 'gToggle': { const m = A.gdraft.members; m.has(x) ? m.delete(x) : m.add(x); A.gdraft.err = null; keepView(); break; }
+    case 'gDelete': if (!A.gdraft.delArm) { A.gdraft.delArm = true; keepScrollSheet(); break; } deleteGroupDraft(); break;
+    case 'joinInvite': A.invites = A.invites.filter(i => i.pick !== x); joinPick(x, x === localStorage.getItem('gp-active')); break;
+    case 'dismissInvite': A.invites = A.invites.filter(i => i.pick !== x); render(); fr.dismiss(x).catch(() => {}); break;
+    case 'frYes': case 'frNo': friendDo(() => fr.answer(x, a === 'frYes'), a === 'frYes' ? `you and ${friend(x).first} are friends now` : null); break;
+    case 'frCancel': friendDo(() => fr.remove(x), 'request cancelled'); break;
+    case 'frUnblock': friendDo(() => fr.unblock(x), 'unblocked. you can add them again if you want.'); break;
+    case 'frMenu': A.frSel = x; A.frArm = null; A.sheet = 'friend'; render(); break;
+    case 'frRemove': case 'frBlock': { const k = a === 'frRemove' ? 'rm' : 'block';
+      if (A.frArm !== k) { A.frArm = k; render(); later(() => { if (A.frArm === k) { A.frArm = null; if (A.sheet === 'friend') render(); } }, 4000); break; }
+      const n = friend(x).first; A.frArm = null; A.sheet = null; friendDo(() => k === 'rm' ? fr.remove(x) : fr.block(x), k === 'rm' ? `removed ${n}` : `blocked ${n}`); break; }
+    case 'pickWith': A.sheet = null; newSession(defaults(), [x]); break;
+    case 'shareMe': shareMe(); break;
+    case 'invReal': if (s && !s.invited.has(x) && !others_(s).some(o => o.id === x)) inviteReal([x]); break;
+    case 'invRealGroup': { const g = A.groups.find(g=>g.id===x); if (s && g) inviteReal(groupPeople(g).map(f=>f.id).filter(id => !s.invited.has(id) && !others_(s).some(o => o.id === id))); break; }
     case 'goose': gooseDo(b, 'honk', pick(HONKS)); buzz(); break;
     case 'waddle': { const g = b.querySelector('img'); g.classList.remove('waddle'); void g.offsetWidth; g.classList.add('waddle'); buzz(); break; }
     case 'd': { const st = A.draft;
@@ -1229,10 +1326,124 @@ async function finishProfile() {
   au.busy = false; if (A.auth === au) render();
 }
 function forgetMe() {
-  endPick(false); A.cal = null; A.user = null; A.quick = false; A.sheet = null; A.s = null;
+  endPick(false); stopSocial(); A.friends = []; A.invites = []; if (!DEMO) A.groups = []; A.cal = null; A.user = null; A.quick = false; A.sheet = null; A.s = null;
   if (acct.accounts) MY_ID = null;
   try { localStorage.removeItem('gp-state'); } catch (e) {}
   A.screen = 'welcome'; render();
+}
+
+/* ---------- friends, groups and invites ---------- */
+// re-draw without jumping the page or an open sheet back to the top
+function keepView() { const a = $('#app .scroll')?.scrollTop || 0, o = $('#over .scroll')?.scrollTop || 0; render(); const ea = $('#app .scroll'), eo = $('#over .scroll'); if (ea) ea.scrollTop = a; if (eo) eo.scrollTop = o; }
+const isUuid = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
+let socialBusy = false, socialAgain = false, stopWatch = null;
+// fetch friends, groups and invites; quietly keeps the last copy when offline
+async function refreshSocial() {
+  if (DEMO || !A.user || !MY_ID) return;
+  if (socialBusy) { socialAgain = true; return; }
+  socialBusy = true;
+  const [f, g, iv] = await Promise.allSettled([fr.listFriends(), fr.listGroups(), fr.listInvites()]);
+  socialBusy = false;
+  if (!A.user) return;
+  const before = new Set(A.invites.map(i => i.pick)), reqs = requests().length;
+  if (f.status === 'fulfilled') A.friends = f.value;
+  // groups saved on this phone before groups were real stay until you edit them
+  if (g.status === 'fulfilled') A.groups = [...g.value, ...A.groups.filter(x => !isUuid(x.id))];
+  if (iv.status === 'fulfilled') {
+    A.invites = iv.value.filter(i => i.pick !== A.s?.code);
+    const fresh = A.invites.find(i => !before.has(i.pick));
+    if (fresh && A.screen !== 'home' && !A.s) toast(`${fresh.from.first} invited you to a pick`);
+    if (fresh) buzz();
+  }
+  if (requests().length > reqs && A.screen !== 'friends') toast('new friend request');
+  save();
+  if (socialAgain) { socialAgain = false; return refreshSocial(); }
+  const typing = document.activeElement && document.activeElement.matches('input');
+  if (!typing && ['home', 'friends', 'calendar'].includes(A.screen) && !['group', 'start', 'snap'].includes(A.sheet)) keepView();
+  else if (A.screen === 'invite') keepView();
+}
+function startSocial() {
+  if (DEMO || !MY_ID) return;
+  refreshSocial();
+  if (!stopWatch) { try { stopWatch = fr.watchInvites(MY_ID, refreshSocial); } catch (e) { stopWatch = null; } }
+}
+function stopSocial() { if (stopWatch) { try { stopWatch(); } catch (e) {} stopWatch = null; } }
+// safety net for the live ping (phones drop it when the screen locks)
+setInterval(() => { if (document.visibilityState === 'visible' && ['home', 'friends', 'calendar', 'invite'].includes(A.screen)) refreshSocial(); }, 20000);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refreshSocial());
+
+const ADD_MSG = {
+  sent: [true, n => `request sent to @${n}. you'll be friends once they say yes.`],
+  friends: [true, n => `you and @${n} are friends now!`],
+  already: [true, n => `you're already friends with @${n}.`],
+  pending: [true, n => `you already asked @${n}. waiting on them.`],
+  self: [false, () => "that's you! type a friend's username."],
+  not_found: [false, n => `no one is called @${n}. check the spelling with them.`],
+  slow_down: [false, () => "that's a lot of requests today. try again tomorrow."],
+};
+async function addFriend() {
+  const F = A.fr, n = F.name; if (F.busy || n.length < 3) return;
+  F.busy = true; F.msg = null; render();
+  try { const r = await fr.addFriend(n); const [ok, t] = ADD_MSG[r] || [false, () => 'something went wrong. try again.']; F.msg = {ok, text:t(n)}; if (ok) F.name = ''; }
+  catch (e) { F.msg = {ok:false, text:e.message}; }
+  F.busy = false; await refreshSocial(); if (A.screen === 'friends') render();
+}
+async function friendDo(fn, done) {
+  try { await fn(); if (done) toast(done); } catch (e) { toast(e.message); }
+  await refreshSocial(); render();
+}
+async function shareMe() {
+  const text = `add me on GoosePick! my username is @${A.user.user}`, url = location.origin;
+  if (navigator.share) { try { await navigator.share({title:'GoosePick', text, url}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text + ' ' + url); toast('copied. paste it to your friends'); } catch (e) { toast(text); }
+}
+
+function openGroup(g) {
+  A.gdraft = {id:g ? g.id : null, name:g ? g.name : '', members:new Set(g ? groupPeople(g).map(f => f.id) : []), err:null, busy:false, delArm:false};
+  A.sheet = 'group'; render();
+}
+async function saveGroupDraft() {
+  const d = A.gdraft, name = d.name.trim(), ids = [...d.members];
+  if (!name || !ids.length || d.busy) return;
+  if (rude(name)) { d.err = 'pick a different name. keep it friendly!'; render(); return; }
+  if (DEMO) {
+    const g = A.groups.find(x => x.id === d.id);
+    if (g) Object.assign(g, {name, members:ids}); else A.groups.unshift({id:'g' + Date.now(), name, members:ids});
+    A.sheet = null; A.gdraft = null; save(); render(); toast(g ? 'saved' : `saved ${name}`); return;
+  }
+  d.busy = true; d.err = null; keepScrollSheet();
+  try {
+    await fr.saveGroup(isUuid(d.id || '') ? d.id : null, name, ids);
+    if (d.id && !isUuid(d.id)) A.groups = A.groups.filter(x => x.id !== d.id);
+    A.sheet = null; A.gdraft = null; toast(d.id ? 'saved' : `saved ${name}`);
+    await refreshSocial(); render();
+  } catch (e) { d.busy = false; d.err = e.message; if (A.gdraft === d) keepScrollSheet(); }
+}
+async function deleteGroupDraft() {
+  const d = A.gdraft; if (!d || !d.id) return;
+  A.groups = A.groups.filter(x => x.id !== d.id); A.sheet = null; A.gdraft = null; save(); render();
+  if (!DEMO && isUuid(d.id)) { try { await fr.deleteGroup(d.id); } catch (e) { toast(e.message); } refreshSocial(); }
+}
+// after a pick: save everyone (who's your friend) as a group
+async function saveFromPick(name) {
+  const s = A.s; if (!s || s.saving) return;
+  if (rude(name)) { s.saveMsg = 'pick a different name. keep it friendly!'; render(); return; }
+  const people = s.parts.filter(p => !p.me && !p.left).map(p => p.f.id);
+  const ids = DEMO ? people : people.filter(id => myFriends().some(f => f.id === id));
+  const notYet = people.filter(id => !ids.includes(id)).map(nameOf);
+  if (!ids.length) { s.saveMsg = 'groups are made of friends. add them on the friends tab first, then save.'; render(); return; }
+  if (DEMO) { A.groups.unshift({id:'g' + Date.now(), name, members:ids}); s.saved = true; save(); render(); return; }
+  s.saving = true; s.saveMsg = null; render();
+  try { await fr.saveGroup(null, name, ids); s.saved = true; if (notYet.length) s.saveMsg = `${notYet.join(', ')} ${notYet.length > 1 ? "aren't" : "isn't"} your friend yet, so they were left out.`; refreshSocial(); }
+  catch (e) { s.saveMsg = e.message; }
+  s.saving = false; if (A.s === s) render();
+}
+// host invites friends to the pick from the app
+async function inviteReal(ids) {
+  const s = A.s; ids = ids.filter(id => myFriends().some(f => f.id === id)); if (!s || !ids.length) return;
+  ids.forEach(id => s.invited.add(id)); keepView();
+  try { await fr.invite(s.code, ids); }
+  catch (e) { ids.forEach(id => s.invited.delete(id)); toast(e.message); if (A.s === s) keepView(); }
 }
 
 /* ---------- theme ---------- */
@@ -1248,7 +1459,7 @@ paintThemeColor();
 
 /* ---------- saving on this phone ---------- */
 function save() {
-  const keep = {user:A.user, groups:A.groups, top:A.top, earned:[...A.earned], outfit:A.outfit, pending:A.pending, lastPrice:A.lastPrice, people:A.people,
+  const keep = {user:A.user, groups:A.groups, friends:A.friends, top:A.top, earned:[...A.earned], outfit:A.outfit, pending:A.pending, lastPrice:A.lastPrice, people:A.people,
     history:A.history.slice(0, 30).map(h => ({winner:h.winner.id, people:h.people, date:+h.date})), installSeen:A.installSeen, introSeen:!!A.introSeen,
     // real spots we still need (history, top list), without photo names since Google says those expire
     places:[...KNOWN.values()].filter(p => p.real && (A.history.some(h => h.winner.id === p.id) || A.top.includes(p.name) || A.pending?.place === p.name)).slice(0, 80).map(p => ({...p, photoRefs:[], photoBy:[]}))};
@@ -1263,7 +1474,7 @@ function load() {
     const k = JSON.parse(localStorage.getItem('gp-state') || 'null');
     if (k) {
       Object.assign(A, {user:k.user, groups:k.groups || A.groups, top:k.top || A.top, outfit:k.outfit || 'none', pending:k.pending ?? A.pending,
-        lastPrice:k.lastPrice || 2, people:k.people || {}, installSeen:!!k.installSeen, introSeen:!!k.introSeen});
+        lastPrice:k.lastPrice || 2, people:k.people || {}, friends:(!DEMO && k.friends) || [], installSeen:!!k.installSeen, introSeen:!!k.introSeen});
       if (k.earned) A.earned = new Set(k.earned);
       (k.places || []).forEach(remember);
       A.history = (k.history || []).map(h => ({winner:placeById(h.winner), people:h.people, date:new Date(h.date)})).filter(h => h.winner);
@@ -1286,6 +1497,7 @@ function clearActive() { try { localStorage.removeItem('gp-active'); } catch (e)
 load();
 A.joinCode = new URL(location.href).searchParams.get('p');
 function afterSignIn() {
+  startSocial();
   const active = localStorage.getItem('gp-active');
   if (A.joinCode) { const c = A.joinCode; A.joinCode = null; joinPick(c, c === active); }
   else if (active) joinPick(active, true);
