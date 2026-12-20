@@ -44,19 +44,20 @@ You need 2 free accounts, no card. About 20 minutes.
 5. **Project Settings → API Keys**: copy the **publishable key** (or **anon public** key). **Project Settings → Data API**: copy the **Project URL**.
 
 Email limit: Supabase's built-in email only sends **2 emails an hour** for the whole app, and it ignores the
-template above (people get a link, not a code). Fine for you testing, not for friends. Fix it with your own
-email sender (Resend, free for 100 emails a day):
+template above (people get a link, not a code). Fine for you testing, not for friends. Free fix: send
+through a Gmail account made just for GoosePick (about 500 emails a day, $0):
 
-1. Get a domain (about $10 to $15 a year). Easiest: Vercel → **Domains → Buy**, so it can also be the website address.
-2. resend.com → sign up → **Domains → Add domain** → type the domain. Resend shows a few DNS records.
-   Add each one in Vercel → **Domains → your domain → DNS Records** (copy Type, Name and Value exactly).
-   Back in Resend, tap **Verify**. It can take a few minutes up to a few hours.
-3. Resend → **API Keys → Create API key** (permission: Sending access) → copy it. It's shown once.
+1. Make a new Google account for the app (not your personal one).
+2. myaccount.google.com → **Security** → turn on **2-Step Verification**.
+3. Search **App passwords** there → create one named `supabase` → copy the 16 letters (shown once).
 4. Supabase → **Authentication → Emails → SMTP Settings** → turn on **Enable custom SMTP**:
-   sender email `hello@your-domain`, sender name `GoosePick`, host `smtp.resend.com`, port `465`,
-   username `resend`, password = the Resend API key. Save.
+   sender email = the Gmail address, sender name `GoosePick`, host `smtp.gmail.com`, port `465`,
+   username = the Gmail address, password = the app password (no spaces). Save.
 5. Supabase → **Authentication → Rate Limits** → emails per hour: `100`. Save.
 6. Redo step 3 above (templates) if you haven't, then sign up with a new email to test.
+
+Later, with a domain of your own, Resend (free for 100 a day) sends from `hello@your-domain`:
+host `smtp.resend.com`, port `465`, username `resend`, password = a Resend API key.
 
 ### 2. Restaurants: nothing to set up
 
