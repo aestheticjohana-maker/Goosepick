@@ -448,12 +448,12 @@ V.invite = () => {
      <h1 class="big" style="padding-top:12px">who's eating?</h1>
      <div class="sec" style="gap:12px"><div style="display:flex;gap:10px">${circles}</div><div class="small" style="font-variant-numeric:tabular-nums">${line}</div></div>
      ${shareCard()}
-     <div class="sec" style="gap:4px"><div class="small">no one around? practice with sample friends. they swipe on their own.</div>
+     ${DEMO?`<div class="sec" style="gap:4px"><div class="small">no one around? practice with sample friends. they swipe on their own.</div>
      ${botGroups.length?`<div class="chips" style="padding:6px 0">${botGroups.map(g=>chip(g.name,g.members.every(m=>s.invited.has(m)||others.some(o=>o.id===m)),'invgroup:'+g.id)).join('')}</div>`:''}
      ${FRIENDS.map(f=>{const p=others.find(o=>o.id===f.id); const st=p?'in':s.invited.has(f.id)?'inv':'no';
        return `<button style="display:flex;align-items:center;gap:12px;padding:8px 0;text-align:left" data-a="toggle:${f.id}">${avatar(f,40)}<div style="flex:1"><div>${f.first}</div><div class="small">@${f.user} · sample</div></div>
        ${st==='no'?'<span class="bold" style="color:var(--deep)">add</span>':st==='inv'?'<span class="small">joining...</span>':'<span style="font-size:13px;background:var(--creamsicle);padding:5px 10px;border-radius:99px" class="pop">✓ in</span>'}</button>`}).join('')}
-     </div></div></div>
+     </div>`:''}</div></div>
    <div class="pad" style="padding-top:12px;padding-bottom:20px;display:flex;flex-direction:column;gap:8px;align-items:center">
      <button class="btn beak" data-a="startSwiping" ${can?'':'disabled'}>start swiping</button>
      <div class="small">${can?`the ${s.st.minutes} min timer starts when you tap. no one can join after.`:'unlocks once a friend joins'}</div></div>
