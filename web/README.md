@@ -43,9 +43,20 @@ You need 2 free accounts, no card. About 20 minutes.
 4. **Authentication → URL Configuration → Site URL**: your Vercel address (step 3 below), once you have it.
 5. **Project Settings → API Keys**: copy the **publishable key** (or **anon public** key). **Project Settings → Data API**: copy the **Project URL**.
 
-Email limit: Supabase's built-in email only sends **2 emails an hour** for the whole app. Fine for you testing,
-not for friends. To lift it, add your own email sender under **Authentication → Emails → SMTP Settings**
-(for example Resend's free plan). That needs a domain name (about $10 to $15 a year), which can also be the website address.
+Email limit: Supabase's built-in email only sends **2 emails an hour** for the whole app, and it ignores the
+template above (people get a link, not a code). Fine for you testing, not for friends. Fix it with your own
+email sender (Resend, free for 100 emails a day):
+
+1. Get a domain (about $10 to $15 a year). Easiest: Vercel → **Domains → Buy**, so it can also be the website address.
+2. resend.com → sign up → **Domains → Add domain** → type the domain. Resend shows a few DNS records.
+   Add each one in Vercel → **Domains → your domain → DNS Records** (copy Type, Name and Value exactly).
+   Back in Resend, tap **Verify**. It can take a few minutes up to a few hours.
+3. Resend → **API Keys → Create API key** (permission: Sending access) → copy it. It's shown once.
+4. Supabase → **Authentication → Emails → SMTP Settings** → turn on **Enable custom SMTP**:
+   sender email `hello@your-domain`, sender name `GoosePick`, host `smtp.resend.com`, port `465`,
+   username `resend`, password = the Resend API key. Save.
+5. Supabase → **Authentication → Rate Limits** → emails per hour: `100`. Save.
+6. Redo step 3 above (templates) if you haven't, then sign up with a new email to test.
 
 ### 2. Restaurants: nothing to set up
 

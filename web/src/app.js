@@ -202,7 +202,7 @@ V.auth = () => {
   let body;
   if (au.step === 'contact') {
     body = `<h1 class="big">${su?'make an account':'welcome back'}</h1>
-      <div class="small" style="font-size:15px">${au.by==='phone'?"we'll text you a 6-digit code.":"we'll email you a sign-in link."} no passwords.${su?' or skip email: your account then lives on this phone only.':''}</div>
+      <div class="small" style="font-size:15px">${au.by==='phone'?"we'll text you a 6-digit code.":"we'll email you a 6-digit code."} no passwords.${su?' or skip email: your account then lives on this phone only.':''}</div>
       ${acct.phoneOn?`<div class="chips">${chip('phone',au.by==='phone','by:phone')}${chip('email',au.by==='email','by:email')}</div>`:''}
       <input class="field" id="contact" ${au.by==='phone'?'type="tel" inputmode="tel" autocomplete="tel" placeholder="(555) 555-0123"':'type="email" inputmode="email" autocomplete="email" placeholder="you@school.edu"'} value="${esc(au.contact)}" autocapitalize="none">
       ${err}<div style="flex:1"></div>
@@ -212,7 +212,7 @@ V.auth = () => {
   } else if (au.step === 'code') {
     const wait = Math.max(0, 60 - Math.floor((Date.now() - au.sentAt)/1000));
     body = `<h1 class="big">${au.by==='email'?'check your email':'enter the code'}</h1>
-      <div class="small" style="font-size:15px">${au.by==='email'?`we emailed ${esc(au.contact)}. tap the sign-in link in it, or type the code if there is one. check spam too.`:`we sent 6 digits to ${esc(au.contact)}.`}</div>
+      <div class="small" style="font-size:15px">${au.by==='email'?`we emailed a 6-digit code to ${esc(au.contact)}. it can take a minute. check spam too.`:`we sent 6 digits to ${esc(au.contact)}.`}</div>
       <input class="field code" id="code" inputmode="numeric" maxlength="6" placeholder="······" value="${esc(au.code)}" autocomplete="one-time-code">
       ${err}
       <button class="small" data-a="resend" ${wait?'disabled':''} style="padding:6px;align-self:flex-start" data-wait>${wait?`new code in ${wait}s`:'<b style="color:var(--deep)">send a new code</b>'}</button>

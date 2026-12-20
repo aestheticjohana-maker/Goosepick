@@ -1,11 +1,12 @@
 <!-- Paste this into Supabase: Authentication -> Emails -> Templates.
      Use it for BOTH "Magic link" and "Confirm signup".
-     Subject line idea: your GoosePick code: {{ .Token }} -->
-<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#FFFDF2;padding:32px 20px;color:#3A2A20">
-  <div style="max-width:420px;margin:0 auto;background:#FFF8CE;border-radius:20px;padding:28px 24px;text-align:center">
-    <div style="font-size:22px;font-weight:800;margin-bottom:6px">GoosePick</div>
+     Subject: your GoosePick code: {{ .Token }}
+     Supabase only uses your own template once a custom email sender (SMTP) is on. -->
+<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#FFFFFF;padding:32px 20px;color:#3A2A20">
+  <div style="max-width:420px;margin:0 auto;background:#FFF1E6;border-radius:20px;padding:28px 24px;text-align:center">
+    <div style="font-size:24px;font-weight:800;color:#EE6A2E;margin-bottom:6px">GoosePick</div>
     <div style="font-size:15px;margin-bottom:18px">here's your code. type it into GoosePick to sign in.</div>
-    <div style="font-size:36px;font-weight:800;letter-spacing:8px;background:#FFFDF2;border-radius:14px;padding:14px 0">{{ .Token }}</div>
-    <div style="font-size:13px;color:#8A7B6E;margin-top:18px">didn't ask for this? you can ignore it.</div>
+    <div style="font-size:36px;font-weight:800;letter-spacing:8px;background:#FFFFFF;color:#3A2A20;border:2px solid #EE6A2E;border-radius:14px;padding:14px 0">{{ .Token }}</div>
+    <div style="font-size:13px;color:#8A7B6E;margin-top:18px">it works for 1 hour. didn't ask for this? you can ignore it.</div>
   </div>
 </div>
