@@ -4,6 +4,8 @@
 
 // the main Overpass server is often busy (502/504/429), so fall back to public mirrors
 // also runs in the browser (fallback when our server is blocked by the map servers)
+import { priceList } from '../src/prices.js';
+
 const browser = typeof window !== 'undefined';
 const env = (typeof process !== 'undefined' && process.env) || {};
 const SERVERS = env.OSM_OVERPASS_URL ? [env.OSM_OVERPASS_URL] : [
@@ -65,6 +67,17 @@ function hoursOf(t) {
   return { hours: '', week: oh.split(';').map(s => s.trim()).filter(Boolean).slice(0, 8) };
 }
 const DIETS = { vegetarian: 'diet:vegetarian', vegan: 'diet:vegan', halal: 'diet:halal', 'gluten-free': 'diet:gluten_free' };
+// diet tags on the map: "yes"/"only" = they serve it, "limited" = a few options (still counts)
+function dietOf(t) {
+  const words = ((t.cuisine || '') + ';' + (t.name || '')).toLowerCase();
+  const out = Object.entries(DIETS).filter(([, k]) => ['yes', 'only', 'limited'].includes(t[k])).map(([d]) => d);
+  if (/vegan/.test(words)) out.push('vegan', 'vegetarian');
+  if (/vegetarian/.test(words)) out.push('vegetarian');
+  if (/halal/.test(words)) out.push('halal');
+  if (/gluten.?free/.test(words)) out.push('gluten-free');
+  if (t['diet:vegan'] === 'only') out.push('vegetarian');
+  return [...new Set(out)];
+}
 
 export function toCard(el, origin) {
   const t = el.tags || {};
@@ -79,10 +92,11 @@ export function toCard(el, origin) {
     name: t.name,
     cuisine: c.chip || 'restaurant',
     kind: kindOf(t, c),
-    price: 0, rating: null, reviews: 0,
+    // the map has no prices, but fast food and ice cream are safe to call $
+    price: ['fast_food', 'ice_cream'].includes(t.amenity) ? 1 : 0, rating: null, reviews: 0,
     miles: origin && isFinite(at.lat) ? Math.round(miles(origin, at) * 10) / 10 : null,
     hours, soon: false, open: true,
-    diet: Object.entries(DIETS).filter(([, k]) => ['yes', 'only'].includes(t[k])).map(([d]) => d),
+    diet: dietOf(t),
     phone: '',
     maps: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(street ? where : `${t.name} ${at.lat},${at.lng}`),
     about: [street ? 'on ' + t['addr:street'] : '', t.takeaway === 'yes' ? 'does takeout' : '', t.outdoor_seating === 'yes' ? 'outdoor seating' : '']
@@ -121,7 +135,7 @@ async function geocode(text) {
 
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-// body: {lat, lng} or {where}, plus {distance, cuisines, dietary, exclude, size}
+// body: {lat, lng} or {where}, plus {distance, prices, cuisines, dietary, exclude, size}
 export async function findPlacesOSM(body) {
   let origin;
   if (typeof body.where === 'string' && body.where.trim()) origin = await geocode(body.where.trim().slice(0, 120));
@@ -135,6 +149,7 @@ export async function findPlacesOSM(body) {
   const cuisines = Array.isArray(body.cuisines) ? body.cuisines : [];
   const dietary = (Array.isArray(body.dietary) ? body.dietary : []).filter(d => DIETS[d]);
   const exclude = new Set(Array.isArray(body.exclude) ? body.exclude.slice(0, 300) : []);
+  const prices = priceList(body);
 
   // a box is much quicker for Overpass than a circle; the circle is applied below
   const dLat = radius / 111320, dLng = radius / (111320 * Math.max(0.2, Math.cos(origin.lat * Math.PI / 180)));
@@ -148,7 +163,8 @@ out center tags 500;`);
     .filter(c => c.miles == null || c.miles <= maxMiles)
     .filter(c => c.name && !c.plainCafe) // plain coffee shops aren't meals
     .filter(c => !cuisines.length || cuisines.includes(c.cuisine))
-    .filter(c => dietary.every(d => c.diet.includes(d)));
+    .filter(c => dietary.every(d => c.diet.includes(d)))
+    .filter(c => !prices.length || !c.price || prices.includes(c.price)); // unknown price stays in
   // one card per name (chains), the closest one
   const seen = new Map();
   for (const c of cards.sort((a, b) => (a.miles ?? 0) - (b.miles ?? 0))) if (!seen.has(c.name.toLowerCase())) seen.set(c.name.toLowerCase(), c);

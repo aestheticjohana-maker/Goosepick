@@ -2,6 +2,7 @@
 // Google isn't set up yet, so the app always works.
 import { bearer } from './account.js';
 import { openNow } from './hours.js';
+import { priceList } from './prices.js';
 // for a pick happening now, spots we know are closed go to the back of the deck
 const openFirst = (list, st) => st.later ? list : [...list].sort((a, b) => (openNow(a.weekHours) === false) - (openNow(b.weekHours) === false));
 
@@ -25,7 +26,7 @@ export async function findReal(st, exclude) {
     res = await fetch('/api/places', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await bearer()) },
-      body: JSON.stringify({ ...where, distance: st.distance, maxPrice: st.maxPrice, cuisines: st.cuisines, dietary: st.dietary,
+      body: JSON.stringify({ ...where, distance: st.distance, prices: priceList(st), cuisines: st.cuisines, dietary: st.dietary,
         now: !st.later, exclude: [...exclude], size: st.deckSize, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
     });
   } catch (e) { throw new Error("couldn't reach GoosePick. check your internet."); }
@@ -38,7 +39,7 @@ export async function findReal(st, exclude) {
     try {
       const { findPlacesOSM } = await import('../server/osm.js');
       available = true;
-      return openFirst(await findPlacesOSM({ ...where, distance: st.distance, cuisines: st.cuisines, dietary: st.dietary, exclude: [...exclude], size: st.deckSize }), st);
+      return openFirst(await findPlacesOSM({ ...where, distance: st.distance, prices: priceList(st), cuisines: st.cuisines, dietary: st.dietary, exclude: [...exclude], size: st.deckSize }), st);
     } catch (e) { if (e.show) throw new Error(e.message); }
   }
   if (!res.ok) throw new Error("couldn't load spots right now. try again in a bit.");
